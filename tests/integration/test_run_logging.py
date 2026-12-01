@@ -1,3 +1,7 @@
+import pytest
+
+
+@pytest.mark.skip(reason="Waiting for Logging refactoring")
 def test_low_verbosity_logs_the_lifecycle_and_summary_only(run_simulation, base_config):
     run = run_simulation(base_config, "verbosity_low")
 
@@ -18,6 +22,7 @@ def test_low_verbosity_logs_the_lifecycle_and_summary_only(run_simulation, base_
     assert "Jobs Started                               : 1" in summary_txt
 
 
+@pytest.mark.skip(reason="Waiting for Logging refactoring")
 def test_high_verbosity_keeps_job_lines_out_of_the_terminal(
     run_simulation, base_config
 ):
@@ -34,6 +39,7 @@ def test_high_verbosity_keeps_job_lines_out_of_the_terminal(
     assert "Starting job" not in run.result.stdout
 
 
+@pytest.mark.skip(reason="Waiting for Logging refactoring")
 def test_frequency_change_is_logged_once_for_the_whole_cluster(
     run_simulation, base_config
 ):

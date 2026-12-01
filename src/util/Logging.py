@@ -14,24 +14,18 @@ import re
 import sys
 
 # Levels between INFO and DEBUG, so the detail of a run is set by one logger level:
-#   INFO    run lifecycle: parameters, start, end condition, summary (a few per run)
-#   EVENT   events in simulation time: new day, savings-policy switches, job refills
-#   DETAIL  every job start and finish
-#   DEBUG   per-timestep internals
-EVENT = 17
-DETAIL = 15
-logging.addLevelName(EVENT, "EVENT")
-logging.addLevelName(DETAIL, "DETAIL")
-
+#   low     run lifecycle: parameters, start, end condition, summary (a few per run)
+#   medium  events in simulation time: new day, savings-policy switches, job refills
+#   high    every job start and finish
+#   debug   per-timestep internals
 VERBOSITY_LEVELS = {
     "low": logging.INFO,
-    "medium": EVENT,
-    "high": DETAIL,
+    "medium": logging.INFO,
+    "high": logging.DEBUG,
     "debug": logging.DEBUG,
 }
 VALID_VERBOSITY_LEVELS = tuple(VERBOSITY_LEVELS)
-# The terminal never shows per-job lines; they go to simulation.log only.
-FINEST_CONSOLE_LEVEL = EVENT
+# TODO: The terminal never shows per-job lines; they go to simulation.log only.
 
 
 def __get_fn_log(log_dir=None):
@@ -71,7 +65,6 @@ def configure_logger(logger, level=logging.INFO, log_dir=None):
     logger.addHandler(file_handler)
 
     console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setLevel(max(level, FINEST_CONSOLE_LEVEL))
     console_handler.setFormatter(logging.Formatter("%(message)s"))
     logger.addHandler(console_handler)
 

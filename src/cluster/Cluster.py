@@ -139,9 +139,9 @@ class Cluster:
             len(self._worker_nodes),
         ]
         if unchanged:
-            message += ", %d of them already at that limit"
+            message += ", %d of them already at that limit)"
             args.append(unchanged)
-        logger.log(Logging.EVENT, message + ")", *args)
+        logger.debug(message, *args)
 
     def cluster_occupancy(self):
         coresavail = 0
@@ -161,7 +161,7 @@ class Cluster:
         day = self._simulation_time.get_current_datetime().strftime("%d/%m/%Y")
         if day != self._last_day:
             self._days += 1
-            logger.log(Logging.EVENT, "Simulation day %d: %s", self._days, day)
+            logger.debug("Simulation day %d: %s", self._days, day)
             self._last_day = day
 
         for worker_node in self._worker_nodes:
@@ -256,8 +256,7 @@ class Cluster:
                 and float(self._carbondata[self._cditerant + 1][1])
                 > self._CIThresholdValue + 5
             ):
-                logger.log(
-                    Logging.EVENT,
+                logger.debug(
                     "%s: forecast %s gCO2e/kWh for the next segment is above the threshold, "
                     "clocking down at the next timestep",
                     now,
@@ -270,8 +269,7 @@ class Cluster:
                 and float(self._carbondata[self._cditerant + 1][1])
                 < self._CIThresholdValue - 5
             ):
-                logger.log(
-                    Logging.EVENT,
+                logger.debug(
                     "%s: forecast %s gCO2e/kWh for the next segment is below the threshold, "
                     "clocking up at the next timestep",
                     now,

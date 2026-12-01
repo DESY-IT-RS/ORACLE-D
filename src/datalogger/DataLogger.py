@@ -50,8 +50,7 @@ class DataLogger:
         pass
 
     def job_start(self, job, worker_node):
-        logger.log(
-            Logging.DETAIL,
+        logger.debug(
             "Starting job %s on node %s at %s",
             job,
             worker_node.hostname,
@@ -61,8 +60,7 @@ class DataLogger:
         self._jobs_total_cores_used += job.cores_req
 
     def job_finish(self, job, worker_node):
-        logger.log(
-            Logging.DETAIL,
+        logger.debug(
             "Job %s finished on node %s at %s",
             job,
             worker_node.hostname,
