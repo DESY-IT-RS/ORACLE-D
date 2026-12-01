@@ -124,25 +124,6 @@ class Cluster:
                 return True
         return False
 
-    def clock_all_nodes(self, change, reason, steps=1):
-        """Apply a frequency change (e.g. WorkerNode.clock_down) to every node and log it once."""
-        unchanged = 0
-        for worker_node in self._worker_nodes:
-            frequency_before = worker_node.running_frequency
-            for _ in range(steps):
-                change(worker_node)
-            unchanged += worker_node.running_frequency == frequency_before
-        message = "%s: %s (%d nodes"
-        args = [
-            self._simulation_time.get_current_datetime(),
-            reason,
-            len(self._worker_nodes),
-        ]
-        if unchanged:
-            message += ", %d of them already at that limit)"
-            args.append(unchanged)
-        logger.debug(message, *args)
-
     def cluster_occupancy(self):
         coresavail = 0
         coresused = 0
@@ -209,28 +190,30 @@ class Cluster:
             nine_pm = now.replace(hour=21, minute=0, second=0, microsecond=0)
             steps = 2 if self._energy_saving_try == "cdcd1721" else 1
             if previous_update < five_pm <= now:
-                self.clock_all_nodes(
-                    WorkerNode.clock_down, f"5pm, clocking down {steps} step(s)", steps
-                )
+                logger.debug(f"It's 5pm: clock down {steps}x!")
+                for _ in range(steps):
+                    for worker_node in self._worker_nodes:
+                        worker_node.clock_down()
 
             if previous_update < nine_pm <= now:
-                self.clock_all_nodes(
-                    WorkerNode.clock_up, f"9pm, clocking up {steps} step(s)", steps
-                )
+                logger.debug(f"It's 9pm: clock up {steps}x!")
+                for _ in range(steps):
+                    for worker_node in self._worker_nodes:
+                        worker_node.clock_up()
 
         # Grid summer saving program is to clock running nodes down to their lowest values from 11:30 to 15:30
         if "middaymaxcd" in self._energy_saving_try:
             half_past_eleven = now.replace(hour=11, minute=30, second=0, microsecond=0)
             half_past_three = now.replace(hour=15, minute=30, second=0, microsecond=0)
             if previous_update < half_past_eleven <= now:
-                self.clock_all_nodes(
-                    WorkerNode.clock_minimum, "11:30, clocking down to the minimum"
-                )
+                logger.debug("It's 11:30am time to clock the nodes all the way down!")
+                for worker_node in self._worker_nodes:
+                    worker_node.clock_minimum()
 
             if previous_update < half_past_three <= now:
-                self.clock_all_nodes(
-                    WorkerNode.clock_maximum, "15:30, clocking up to the maximum"
-                )
+                logger.debug("It's 15:30pm time to clock the nodes all the way up!")
+                for worker_node in self._worker_nodes:
+                    worker_node.clock_maximum()
 
         # Clocking down nodes when the next hh timesegment is forecast to have "high" or "very high" usage.
         # A better and more reliable way is to dampen the transition by instead using the numerical equivalent of high which is 200 (g(C02)/kWh).
@@ -240,16 +223,14 @@ class Cluster:
             # In the final segment there is no next forecast; keep using the last one.
             next_segment = min(self._cditerant + 1, len(self._carbondata) - 1)
             if self._anticipate_clkdown:
-                self.clock_all_nodes(
-                    WorkerNode.clock_down, "high forecast, clocking down 1 step"
-                )
+                for worker_node in self._worker_nodes:
+                    worker_node.clock_down()
                 self._anticipate_clkdown = False
                 self._in_clkdown = True
 
             if self._anticipate_clockup:
-                self.clock_all_nodes(
-                    WorkerNode.clock_up, "forecast back down, clocking up 1 step"
-                )
+                for worker_node in self._worker_nodes:
+                    worker_node.clock_up()
                 self._anticipate_clockup = False
                 self._in_clkdown = False
 

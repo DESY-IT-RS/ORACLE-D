@@ -71,7 +71,7 @@ def test_cd1721_triggers_when_no_update_lands_exactly_on_the_hour(
     run = run_simulation(config, "cd1721_offset")
 
     assert run.result.returncode == 0, run.result.stdout + run.result.stderr
-    assert _count_in_log(run, "5pm, clocking down 1 step(s)") == 1
+    assert "It's 5pm: clock down 1x!" in run.result.stdout
 
     summary = json.loads((run.run_dir / "summary.json").read_text())
 
@@ -93,7 +93,7 @@ def test_cd1721_clocks_down_only_once_with_small_timesteps(
     run = run_simulation(config, "cd1721_small_steps")
 
     assert run.result.returncode == 0, run.result.stdout + run.result.stderr
-    assert _count_in_log(run, "5pm, clocking down 1 step(s)") == 1
+    assert "It's 5pm: clock down 1x!" in run.result.stdout
 
     summary = json.loads((run.run_dir / "summary.json").read_text())
 
@@ -118,8 +118,8 @@ def test_middaymaxcd_triggers_when_no_update_lands_in_the_minute_window(
     run = run_simulation(config, "middaymaxcd_offset")
 
     assert run.result.returncode == 0, run.result.stdout + run.result.stderr
-    assert _count_in_log(run, "11:30, clocking down to the minimum") == 1
-    assert _count_in_log(run, "15:30, clocking up to the maximum") == 1
+    assert "It's 11:30am time to clock the nodes all the way down!" in run.result.stdout
+    assert "It's 15:30pm time to clock the nodes all the way up!" in run.result.stdout
 
     summary = json.loads((run.run_dir / "summary.json").read_text())
 

@@ -13,7 +13,6 @@ import sys
 from datetime import datetime, timedelta
 
 from cluster.Cluster import Cluster
-from cluster.WorkerNode import WorkerNode
 from datalogger.DataLogger import DataLogger
 from jobs.JobScheduler import JobScheduler
 from simulation.Time import SimulationTime
@@ -74,7 +73,7 @@ class Simulation:
         # Create the cluster {WorkerNode[instantiated WN of type WorkerNode]:amount[integer]}
         # Types of nodes you can currently use are {WorkerNode_h16, WorkerNode_h17, WorkerNode_d20, WorkerNode_d21, WorkerNode_d22, WorkerNode_a23},
         # the details of which can be accessed in node().system, node().cpu, and node().year.
-        # You now pass the carbon data you need to estimate the amount of carbon used (manditory)
+        # You now pass the carbon data you need to estimate the amount of carbon used (mandatory)
         # and a flag to set the option of how you will change the operation of the servers during runtime (none, cd1721, cdcd1721 and highforecast) (optional)
 
         # EXAMPLES
@@ -236,11 +235,10 @@ class Simulation:
         # Permanently run nodes clocked down.
         if self._cluster._energy_saving_try in ("cd", "cdcd"):
             steps = len(self._cluster._energy_saving_try) // 2
-            self._cluster.clock_all_nodes(
-                WorkerNode.clock_down,
-                f"clocking down {steps} step(s) for the whole run",
-                steps,
-            )
+            logger.info(f"Clocking down {steps} step(s) for the whole run")
+            for _ in range(steps):
+                for node in self._cluster._worker_nodes:
+                    node.clock_down()
         logger.info("Simulation started.")
 
         while True:
@@ -255,7 +253,7 @@ class Simulation:
             # Update the state of the cluster
             self._cluster.update()
 
-            # First end condition: When we have no jobs running and no more jobs to submit. Flag will be activate in the cluster update.
+            # First end condition: When we have no jobs running and no more jobs to submit. Flag will be activated in the cluster update.
             if self._cluster._mission_accomplished == True:
                 realtottime = (
                     datetime.now() - self._simulation_time.get_origin_datetime()
