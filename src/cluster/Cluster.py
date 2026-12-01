@@ -255,27 +255,27 @@ class Cluster:
 
             if (
                 self._in_clkdown == False
-                and float(self._carbondata[self._cditerant + 1][1])
+                and float(self._carbondata[next_segment][1])
                 > self._CIThresholdValue + 5
             ):
                 logger.debug(
                     "%s: forecast %s gCO2e/kWh for the next segment is above the threshold, "
                     "clocking down at the next timestep",
                     now,
-                    self._carbondata[self._cditerant + 1][1],
+                    self._carbondata[next_segment][1],
                 )
                 self._anticipate_clkdown = True
 
             if (
                 self._in_clkdown == True
-                and float(self._carbondata[self._cditerant + 1][1])
+                and float(self._carbondata[next_segment][1])
                 < self._CIThresholdValue - 5
             ):
                 logger.debug(
                     "%s: forecast %s gCO2e/kWh for the next segment is below the threshold, "
                     "clocking up at the next timestep",
                     now,
-                    self._carbondata[self._cditerant + 1][1],
+                    self._carbondata[next_segment][1],
                 )
                 self._anticipate_clockup = True
 
