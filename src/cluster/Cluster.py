@@ -237,6 +237,8 @@ class Cluster:
         # and requiring the forecast usage to be 205 to switch into clockdown and 195 to switch out of it.
         # Even better yet, we can just a threshold that can be user generated.
         if "highforecast" in self._energy_saving_try:
+            # In the final segment there is no next forecast; keep using the last one.
+            next_segment = min(self._cditerant + 1, len(self._carbondata) - 1)
             if self._anticipate_clkdown:
                 self.clock_all_nodes(
                     WorkerNode.clock_down, "high forecast, clocking down 1 step"
