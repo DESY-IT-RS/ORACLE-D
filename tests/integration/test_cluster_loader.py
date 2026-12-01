@@ -173,7 +173,9 @@ def _copy_nodes(fixture_paths, tmp_path, edit=None):
 
 
 def test_load_cluster_directory_builds_one_node_per_machine_file(fixture_paths, caplog):
-    inventory, worker_nodes = load_cluster_directory(fixture_paths.node_dir, strict=True)
+    inventory, worker_nodes = load_cluster_directory(
+        fixture_paths.node_dir, strict=True
+    )
 
     assert inventory == {"node-a.test": 1, "node-b.test": 1}
     assert [node.hostname for node in worker_nodes] == ["node-a.test", "node-b.test"]
@@ -262,7 +264,9 @@ def test_shipped_default_machine_files_match_the_default_csvs():
         data_dir / "default-frequency_dependence.csv",
         cluster_name="DEFAULT",
     )
-    _, json_nodes = load_cluster_directory(data_dir / "default-machines", group="DEFAULT")
+    _, json_nodes = load_cluster_directory(
+        data_dir / "default-machines", group="DEFAULT"
+    )
 
     def describe(node):
         return (

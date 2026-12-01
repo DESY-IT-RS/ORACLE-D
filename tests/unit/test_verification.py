@@ -266,7 +266,10 @@ def test_inventory_dir_config_loads_one_node_per_machine(base_config, fixture_pa
 
     assert result.ok, result.errors
     assert result.inventory == {"node-a.test": 1, "node-b.test": 1}
-    assert [node.hostname for node in result.worker_nodes] == ["node-a.test", "node-b.test"]
+    assert [node.hostname for node in result.worker_nodes] == [
+        "node-a.test",
+        "node-b.test",
+    ]
 
 
 def test_inventory_dir_cluster_name_filters_on_group(base_config, fixture_paths):
@@ -276,7 +279,8 @@ def test_inventory_dir_cluster_name_filters_on_group(base_config, fixture_paths)
 
 
 @pytest.mark.parametrize(
-    "keys", [(), ("inventory_csv",), ("inventory_csv", "frequency_csv", "inventory_dir")]
+    "keys",
+    [(), ("inventory_csv",), ("inventory_csv", "frequency_csv", "inventory_dir")],
 )
 def test_cluster_needs_exactly_one_data_source(base_config, fixture_paths, keys):
     cluster = base_config["cluster"]

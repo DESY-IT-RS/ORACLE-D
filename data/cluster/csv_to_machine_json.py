@@ -49,7 +49,9 @@ def main():
     parser.add_argument("inventory_csv", type=Path)
     parser.add_argument("frequency_csv", type=Path)
     parser.add_argument("out_dir", type=Path)
-    parser.add_argument("--prefix", default="inv_", help="file name prefix (default inv_)")
+    parser.add_argument(
+        "--prefix", default="inv_", help="file name prefix (default inv_)"
+    )
     args = parser.parse_args()
 
     points_by_key = {}
