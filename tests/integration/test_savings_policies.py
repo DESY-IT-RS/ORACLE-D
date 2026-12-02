@@ -66,12 +66,12 @@ def test_cd1721_triggers_when_no_update_lands_exactly_on_the_hour(
     config["Simulation"]["desired_starttime"] = "2024-01-16 16:30"
     config["Simulation"]["simulation_length"] = 14400
     config["Simulation"]["timestep"] = 3600
-    config["output"]["verbosity"] = "high"
+    config["output"]["verbosity"] = "medium"
 
     run = run_simulation(config, "cd1721_offset")
 
     assert run.result.returncode == 0, run.result.stdout + run.result.stderr
-    assert "It's 5pm: clock down 1x!" in run.result.stdout
+    assert "It's 5:00pm: clock down 1x!" in run.result.stdout
 
     summary = json.loads((run.run_dir / "summary.json").read_text())
 
@@ -88,12 +88,12 @@ def test_cd1721_clocks_down_only_once_with_small_timesteps(
     config = _policy_config(base_config, fixture_paths, "cd1721")
     config["Simulation"]["simulation_length"] = 7200
     config["Simulation"]["timestep"] = 300
-    config["output"]["verbosity"] = "high"
+    config["output"]["verbosity"] = "medium"
 
     run = run_simulation(config, "cd1721_small_steps")
 
     assert run.result.returncode == 0, run.result.stdout + run.result.stderr
-    assert "It's 5pm: clock down 1x!" in run.result.stdout
+    assert "It's 5:00pm: clock down 1x!" in run.result.stdout
 
     summary = json.loads((run.run_dir / "summary.json").read_text())
 
@@ -113,13 +113,13 @@ def test_middaymaxcd_triggers_when_no_update_lands_in_the_minute_window(
     config["Simulation"]["desired_starttime"] = "2024-01-16 10:45"
     config["Simulation"]["simulation_length"] = 18000
     config["Simulation"]["timestep"] = 3600
-    config["output"]["verbosity"] = "high"
+    config["output"]["verbosity"] = "medium"
 
     run = run_simulation(config, "middaymaxcd_offset")
 
     assert run.result.returncode == 0, run.result.stdout + run.result.stderr
     assert "It's 11:30am time to clock the nodes all the way down!" in run.result.stdout
-    assert "It's 15:30pm time to clock the nodes all the way up!" in run.result.stdout
+    assert "It's 3:30pm time to clock the nodes all the way up!" in run.result.stdout
 
     summary = json.loads((run.run_dir / "summary.json").read_text())
 

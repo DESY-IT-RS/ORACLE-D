@@ -181,12 +181,11 @@ This part controls how much the run reports and where its output goes.
 
 | Variables to edit  | Description |
 | :------------: | :------ |
-| verbosity | How much is logged: `"low"`, `"medium"`, `"high"` or `"debug"`, see below. |
-| debug | Optional. If true, logs everything down to debug messages, whatever `verbosity` says. |
+| verbosity | Controls logging detail. Valid values are `"low"`, `"medium"`, and `"high"`.|
 | log_dir | Optional. Directory where per-run log folders are written. Defaults to `logs/runs`. |
 | run_label | Optional. Human-readable label added to the run folder name. If omitted, the label is generated from the number of initial jobs and the savings policy. |
 
-Each simulation run creates a folder named like `YYYY-MM-DD_HH-MM-SS_<run-label>` under `logs/runs/`. The folder contains `simulation.log`, `summary.txt`, `summary.json`, `parameters.txt`, and a copy of the run `config.json`.
+Each simulation run creates a folder named like `YYYY-MM-DD_HH-MM-SS_<run-label>` under `logs/runs/`. The folder contains `simulation.log`, `summary.txt`, `summary.json`, and a copy of the run `config.json`.
 The `summary.json` file contains both the simulation parameters and the final summary metrics for machine-readable comparisons between runs.
 
 All messages go through one logger with two outputs: the terminal and `simulation.log` in the run folder. The verbosity selects the finest level that is logged; each setting includes everything above it:

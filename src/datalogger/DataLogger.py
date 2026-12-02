@@ -77,7 +77,7 @@ class DataLogger:
         This should pass power dissipated in per timestep (kWh) such that the total consumption is in kiloWatt-hours
         This should pass carbon consumed in per timestep (g/kWh) such that the total consumption is in grams/kiloWatt-hours
         """
-        # logger.info(f'Cluster {cluster} consumed {cluster.instantaneous_power_consumed} W')
+        # logger.debug(f'Cluster {cluster} consumed {cluster.instantaneous_power_consumed} W')
         self._total_energy_consumed += timestep_energy_consumed  # kWh
         self._total_carbon_consumed += (
             timestep_energy_consumed * timestep_carbon_consumed_per_unit_energy
@@ -104,7 +104,6 @@ class DataLogger:
     def print_summary(
         self,
         summary_file,
-        additional_description,
         peaktime_str,
         total_simulated_time,
         timestepinsec,

@@ -30,8 +30,6 @@ from pathlib import Path
 from simulation.Simulation import Simulation
 from util import Logging, Verification
 
-logger = Logging.get_logger()
-
 
 def _default_config_path():
     return Path(__file__).parent.parent / "config.json"
@@ -66,18 +64,18 @@ def main(config_path=None, verify_only=False):
     if config["Simulation"]["desired_starttime"] is None:
         config["Simulation"]["desired_starttime"] = verified.start_time
 
-    output_cfg = config.setdefault("output", {})
-    config["output"]["verbosity"] = Logging.normalize_verbosity(
-        output_cfg.get("verbosity")
-    )
-
     run_dir = Logging.create_run_directory(config)
     with open(os.path.join(run_dir, "config.json"), "w") as outfile:
         json.dump(config, outfile, indent=4)
         outfile.write("\n")
+    Logging.configure_logger(run_dir)
 
-    Logging.configure_logger(logger, Logging.log_level(config["output"]), run_dir)
-    logger.info("Writing run output to %s", run_dir)
+    verbosity_raw = config["output"]["verbosity"]
+    valid_verbosity = Logging.set_logging_levels(verbosity_raw)
+    logger = Logging.get_logger()
+    if not valid_verbosity:
+        logger.warning(f"Invalid verbosity {verbosity_raw}, set to 'low' as default.")
+    logger.info(f"Writing run output to {run_dir}")
 
     # Without errors, the warnings go through the logger: to the terminal and simulation.log.
     for message in verified.warnings:

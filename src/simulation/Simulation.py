@@ -5,8 +5,6 @@
 # For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
-
-
 import os
 import sys
 from datetime import datetime, timedelta
@@ -29,7 +27,7 @@ class Simulation:
             "desired_starttime"
         ]  # STEVE '2018-01-01 00:30' : Starts at the simulation at a set time can be set to any time you wish in the format '2024-01-12 15:00'
         self._simulation_time = SimulationTime(
-            config, self.desiredStartTime
+            self.desiredStartTime
         )  # If you want this to be set to the current time, set desiredStartTime to None
         self._simulation_length = config[
             "Simulation"
@@ -48,10 +46,19 @@ class Simulation:
             "next",
         )
 
+        logger.info("Setting up simulation.")
+        logger.info(
+            "Simulation start: "
+            + self._simulation_time._start_time.strftime("%Y-%m-%d %H:%M:%S")
+        )
+        logger.info(
+            "Timestep: " + str(self._simulation_time.get_timestep()) + " seconds"
+        )
         self._run_dir = config["output"].get("run_dir")
 
         # Carbon Intensity data (gCO2/kWh), checked and loaded by util.Verification: one row per segment
         # from the start segment up to the first row at or after the last update of the simulation.
+        logger.info("Loading in Carbon Intensity Data")
         datapath = config["carbon_intensity"]["folder"]
         datafile = config["carbon_intensity"]["filename"]
         # Convert start and end segment datetimes to format found in datafile.
@@ -67,7 +74,7 @@ class Simulation:
             "carbon_intensity"
         ][
             "high_CI_threshold"
-        ]  #  200gCO2e/kWh - This roughly corresponds to what is labeled 'high' in the UK. For Germany, I'll put this at 400
+        ]  # 200gCO2e/kWh - This roughly corresponds to what is labeled 'high' in the UK. For Germany, I'll put this at 400
 
         # Create the cluster {WorkerNode[instantiated WN of type WorkerNode]:amount[integer]}
         # Types of nodes you can currently use are {WorkerNode_h16, WorkerNode_h17, WorkerNode_d20, WorkerNode_d21, WorkerNode_d22, WorkerNode_a23},
@@ -82,7 +89,6 @@ class Simulation:
         # self._cluster = Cluster(self._simulation_time, {WorkerNode_d20:40, WorkerNode_d21:32, WorkerNode_d22:36, WorkerNode_a24:17}, self._CIntendata, 'none') # Future 2
         # DESY
         self._cluster = Cluster(
-            config,
             self._simulation_time,
             inventory,
             worker_nodes,
@@ -96,6 +102,10 @@ class Simulation:
             self._peaktime_str = "11:30-15:30"
         else:
             self._peaktime_str = "17:00-21:00"
+
+        logger.info("Cluster: ")
+        logger.info(f"Energy saving try: {self._cluster.energy_saving_try}")
+        logger.info(f"CIThresholdValue: {self.CIThresholdValue}")
 
         # Class to record statistics
         self._datalogger = DataLogger(config)
@@ -138,13 +148,6 @@ class Simulation:
         # The parameters are part of the run output, whatever the log verbosity.
         simulation_parameters = self._get_simulation_parameters(datapath, datafile)
         self._datalogger.set_simulation_parameters(simulation_parameters)
-        simulation_parameters_text = self._format_simulation_parameters(
-            simulation_parameters
-        )
-        logger.info(
-            "Created simulation with parameters:\n%s", simulation_parameters_text
-        )
-        self._write_simulation_parameters(simulation_parameters_text)
 
     def _log_finished(self):
         logger.info("Simulation finished. Output written to %s", self._run_dir)
@@ -195,36 +198,6 @@ class Simulation:
             },
         }
 
-    def _format_simulation_parameters(self, simulation_parameters):
-        carbon_intensity = simulation_parameters["carbon_intensity"]
-        cluster = simulation_parameters["cluster"]
-        jobs = simulation_parameters["jobs"]
-        regular_jobs = "none"
-        if jobs["regular_incoming"]:
-            regular_jobs = ", ".join(
-                f"{vo}: {count} per {regular_job['incoming_timestep_seconds']} seconds"
-                for regular_job in jobs["regular_incoming"]
-                for vo, count in regular_job["job_mix"].items()
-            )
-
-        return "\n".join(
-            [
-                f"  start_time: {simulation_parameters['start_time']}",
-                f"  max_end_time: {simulation_parameters['max_end_time']}",
-                f"  simulation_length_seconds: {simulation_parameters['simulation_length_seconds']}",
-                f"  timestep_seconds: {simulation_parameters['timestep_seconds']}",
-                f"  savings_policy: {simulation_parameters['savings_policy']}",
-                f"  carbon_intensity_file: {carbon_intensity['file']}",
-                f"  carbon_intensity_segments: {carbon_intensity['segments']['start']} to {carbon_intensity['segments']['end']}",
-                f"  high_CI_threshold: {carbon_intensity['high_CI_threshold']}",
-                f"  worker_nodes: {cluster['worker_nodes']}",
-                f"  worker_cores: {cluster['worker_cores']}",
-                f"  worker_node_inventory: {self._format_job_mix(cluster['worker_node_inventory'])}",
-                f"  initial_jobs: {self._format_job_mix(jobs['initial'])}",
-                f"  regular_incoming_jobs: {regular_jobs}",
-            ]
-        )
-
     def _format_job_mix(self, job_mix):
         if not job_mix:
             return "none"
@@ -263,7 +236,6 @@ class Simulation:
                 )
                 self._datalogger.print_summary(
                     True,
-                    self._rundescript,
                     self._peaktime_str,
                     simtottime.total_seconds(),
                     self._simulation_time.get_timestep(),
@@ -284,7 +256,6 @@ class Simulation:
                 )
                 self._datalogger.print_summary(
                     True,
-                    self._rundescript,
                     self._peaktime_str,
                     simtottime.total_seconds(),
                     self._simulation_time.get_timestep(),
