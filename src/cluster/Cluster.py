@@ -77,11 +77,11 @@ class Cluster:
 
         self._mission_accomplished = False  # State of completion for the simulation.
 
-        self._verbosity = config["output"]["verbosity"]
-        if self._verbosity in ["high", "medium"]:
-            logger.info(
-                f"Created cluster with {self.get_number_of_nodes()} worker nodes and {self.get_number_of_cores()} cores"
-            )
+        logger.info(
+            "Created cluster with %d worker nodes and %d cores",
+            self.get_number_of_nodes(),
+            self.get_number_of_cores(),
+        )
 
     def set_datalogger_handlers(
         self,
@@ -142,7 +142,7 @@ class Cluster:
         day = self._simulation_time.get_current_datetime().strftime("%d/%m/%Y")
         if day != self._last_day:
             self._days += 1
-            print(day + ": Simulation Day " + str(self._days))
+            logger.debug("Simulation day %d: %s", self._days, day)
             self._last_day = day
 
         for worker_node in self._worker_nodes:
@@ -172,10 +172,9 @@ class Cluster:
         #    Energy Saving Try Section
         # ---------------------------------
         # Compares the simulation time wrt the time in the hh segment and moves a pointer to the correct hh segment carbon usage.
-        # A timestep can span several segments, so catch up as far as needed (but never past the last imported segment).
-        while self._cditerant + 1 < len(
-            self._carbondata
-        ) and self._simulation_time.get_current_datetime() > datetime.strptime(
+        # A timestep can span several segments, so catch up as far as needed. The start-up verification
+        # guarantees a row at or after the last update, so the next segment always exists.
+        while self._simulation_time.get_current_datetime() > datetime.strptime(
             self._carbondata[self._cditerant + 1][0], "%Y-%m-%dT%H:%M:%S"
         ):
             self._cditerant += 1
@@ -189,18 +188,17 @@ class Cluster:
         if "cd1721" in self._energy_saving_try:
             five_pm = now.replace(hour=17, minute=0, second=0, microsecond=0)
             nine_pm = now.replace(hour=21, minute=0, second=0, microsecond=0)
+            steps = 2 if self._energy_saving_try == "cdcd1721" else 1
             if previous_update < five_pm <= now:
-                print("It's 5pm time to clock down the nodes!")
-                for worker_node in self._worker_nodes:
-                    worker_node.clock_down()
-                    if self._energy_saving_try == "cdcd1721":
+                logger.debug(f"It's 5pm: clock down {steps}x!")
+                for _ in range(steps):
+                    for worker_node in self._worker_nodes:
                         worker_node.clock_down()
 
             if previous_update < nine_pm <= now:
-                print("It's 9pm time to clock up the nodes!")
-                for worker_node in self._worker_nodes:
-                    worker_node.clock_up()
-                    if self._energy_saving_try == "cdcd1721":
+                logger.debug(f"It's 9pm: clock up {steps}x!")
+                for _ in range(steps):
+                    for worker_node in self._worker_nodes:
                         worker_node.clock_up()
 
         # Grid summer saving program is to clock running nodes down to their lowest values from 11:30 to 15:30
@@ -208,12 +206,12 @@ class Cluster:
             half_past_eleven = now.replace(hour=11, minute=30, second=0, microsecond=0)
             half_past_three = now.replace(hour=15, minute=30, second=0, microsecond=0)
             if previous_update < half_past_eleven <= now:
-                print("It's 11:30am time to clock the nodes all the way down!")
+                logger.debug("It's 11:30am time to clock the nodes all the way down!")
                 for worker_node in self._worker_nodes:
                     worker_node.clock_minimum()
 
             if previous_update < half_past_three <= now:
-                print("It's 15:30pm time to clock the nodes all the way back up!")
+                logger.debug("It's 15:30pm time to clock the nodes all the way up!")
                 for worker_node in self._worker_nodes:
                     worker_node.clock_maximum()
 
@@ -241,8 +239,11 @@ class Cluster:
                 and float(self._carbondata[next_segment][1])
                 > self._CIThresholdValue + 5
             ):
-                print(
-                    "Usage is expected to be high, next timestep we'll clock down the nodes."
+                logger.debug(
+                    "%s: forecast %s gCO2e/kWh for the next segment is above the threshold, "
+                    "clocking down at the next timestep",
+                    now,
+                    self._carbondata[next_segment][1],
                 )
                 self._anticipate_clkdown = True
 
@@ -251,7 +252,12 @@ class Cluster:
                 and float(self._carbondata[next_segment][1])
                 < self._CIThresholdValue - 5
             ):
-                print("Usage is going down, next timestep we'll clock up the nodes.")
+                logger.debug(
+                    "%s: forecast %s gCO2e/kWh for the next segment is below the threshold, "
+                    "clocking up at the next timestep",
+                    now,
+                    self._carbondata[next_segment][1],
+                )
                 self._anticipate_clockup = True
 
         # --------------------------------------------------------
