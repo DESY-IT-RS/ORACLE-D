@@ -12,7 +12,12 @@ import os
 import re
 import sys
 
+# Verbosity levels
+#   low     run lifecycle: parameters, start, end condition, summary (a few per run)
+#   medium  events in simulation time: new day, savings-policy switches, job refills
+#   high    per-timestep internals, (log_file:) every job start and finish
 VALID_VERBOSITY_LEVELS = ("low", "medium", "high")
+# TODO: The terminal never shows per-job lines; they go to simulation.log only.
 
 root_logger = logging.getLogger("CLUSTERSIM")
 sim_logger = logging.getLogger("CLUSTERSIM.Sim")
@@ -34,6 +39,7 @@ def get_logger():
 
 
 def get_sim_logger():
+    """Log to simulation.log at `level` and to the terminal at `level`, but never finer than EVENT."""
     return sim_logger
 
 

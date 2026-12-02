@@ -39,7 +39,8 @@ class SimulationTime:
         self._time = time
         logger.debug(f"Set to time: {self._time}")
 
-    def find_hh_segment(self, dt, instruction="current"):
+    @staticmethod
+    def find_hh_segment(dt, instruction="current"):
         nudge = (
             dt + timedelta(seconds=1)
         )  # If we start on the half-hour it counts as starting on the previous, so nudge it forward
@@ -54,7 +55,7 @@ class SimulationTime:
 
     def advance(self):
         self._time += timedelta(seconds=self._timestep_seconds)
-        logger.debug(f"Current time: {self._time}")
+        logger.debug("Current time: %s", self._time)
 
     def get_start_datetime(self):  # Get the start datetime input into the simulation
         return self._start_time

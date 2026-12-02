@@ -5,8 +5,7 @@
 # For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
-
-
+import os
 import sys
 from datetime import datetime, timedelta
 
@@ -20,7 +19,7 @@ logger = Logging.get_logger()
 
 
 class Simulation:
-    def __init__(self, config, inventory, worker_nodes):
+    def __init__(self, config, inventory, worker_nodes, carbon_intensity_data):
 
         self.desiredStartTime = config[
             "Simulation"
@@ -55,9 +54,10 @@ class Simulation:
         logger.info(
             "Timestep: " + str(self._simulation_time.get_timestep()) + " seconds"
         )
+        self._run_dir = config["output"].get("run_dir")
 
-        # Importing average data about the Carbon Intensity of the whole UK grid for the maxumum duration of the simulation.
-        # Carbon Intensity data is in gCO2/kWh.
+        # Carbon Intensity data (gCO2/kWh), checked and loaded by util.Verification: one row per segment
+        # from the start segment up to the first row at or after the last update of the simulation.
         logger.info("Loading in Carbon Intensity Data")
         datapath = config["carbon_intensity"]["folder"]
         datafile = config["carbon_intensity"]["filename"]
@@ -68,40 +68,7 @@ class Simulation:
         self.datafinal_str = datetime.strftime(
             self._simulation_maxfinal_segment, "%Y-%m-%dT%H:%M:%S"
         )
-
-        linesofimport = []
-        datarequired = False
-        with open(datapath + datafile) as file:
-            for line in file.read().splitlines():
-                line = line.split(",")
-
-                if (
-                    line[0] == self.datastart_str
-                ):  # Ignores all lines before the one you want.
-                    datarequired = True
-                elif (
-                    line[0] == self.datafinal_str
-                ):  # Exit file after you have reached the end time value.
-                    datarequired = False
-
-                if (
-                    datarequired == True
-                ):  # Import data when you have found that date you want.
-                    if line[1] == "":  # If there is data missing
-                        logger.critical(
-                            "You are missing forecast CI data for the time segment: "
-                            + line[0]
-                        )
-                        sys.exit()
-                    if line[2] == "":  # If there is data missing
-                        logger.critical(
-                            "You are missing actual CI data for the time segment: "
-                            + line[0]
-                        )
-                        sys.exit()
-                    linesofimport.append(line)
-
-        self._CIntendata = linesofimport
+        self._CIntendata = carbon_intensity_data
 
         self.CIThresholdValue = config[
             "carbon_intensity"
@@ -112,7 +79,7 @@ class Simulation:
         # Create the cluster {WorkerNode[instantiated WN of type WorkerNode]:amount[integer]}
         # Types of nodes you can currently use are {WorkerNode_h16, WorkerNode_h17, WorkerNode_d20, WorkerNode_d21, WorkerNode_d22, WorkerNode_a23},
         # the details of which can be accessed in node().system, node().cpu, and node().year.
-        # You now pass the carbon data you need to estimate the amount of carbon used (manditory)
+        # You now pass the carbon data you need to estimate the amount of carbon used (mandatory)
         # and a flag to set the option of how you will change the operation of the servers during runtime (none, cd1721, cdcd1721 and highforecast) (optional)
 
         # EXAMPLES
@@ -178,28 +145,19 @@ class Simulation:
             "run_label"
         ]  # Add here a description of what kind of jobs you are running. "RF20PMTest-50000LHCJobs-Base" for example
 
-        job_info = "Jobs: "
-        for vo, jobs in self._jobScheduler._inital_job_mix.items():
-            job_info += f"{vo}: {jobs} "
-        if self._jobScheduler._regular_incoming_jobs:
-            job_info += " then "
-            for l1 in self._jobScheduler._regular_incoming_jobs:
-                vos = l1[0]
-                secs = l1[1]
-                for vo, jobs in vos.items():
-                    job_info += f"{vo}: {jobs} "
-                job_info += f" per {secs / 3600} hours"
-
+        # The parameters are part of the run output, whatever the log verbosity.
         simulation_parameters = self._get_simulation_parameters(datapath, datafile)
         self._datalogger.set_simulation_parameters(simulation_parameters)
-        logger.info(f"Simulation end: {simulation_parameters['max_end_time']}")
-        logger.info(
-            "Grid carbon intensity segments: %s to %s",
-            simulation_parameters["carbon_intensity"]["segments"]["start"],
-            simulation_parameters["carbon_intensity"]["segments"]["end"],
-        )
-        logger.info("Simulation parameters are set.")
-        logger.info("Simulation Started. Good Luck")
+
+    def _log_finished(self):
+        logger.info("Simulation finished. Output written to %s", self._run_dir)
+
+    def _write_simulation_parameters(self, simulation_parameters):
+        run_dir = self._datalogger._run_dir
+        if run_dir:
+            with open(os.path.join(run_dir, "parameters.txt"), "w") as outfile:
+                outfile.write(simulation_parameters)
+                outfile.write("\n")
 
     def _get_simulation_parameters(self, carbon_data_path, carbon_data_file):
         regular_jobs = []
@@ -247,13 +205,13 @@ class Simulation:
 
     def start(self):
         # Permanently run nodes clocked down.
-        if self._cluster._energy_saving_try == "cd":
-            for worker_node in self._cluster._worker_nodes:
-                worker_node.clock_down()
-        if self._cluster._energy_saving_try == "cdcd":
-            for worker_node in self._cluster._worker_nodes:
-                worker_node.clock_down()
-                worker_node.clock_down()
+        if self._cluster._energy_saving_try in ("cd", "cdcd"):
+            steps = len(self._cluster._energy_saving_try) // 2
+            logger.info(f"Clocking down {steps} step(s) for the whole run")
+            for _ in range(steps):
+                for node in self._cluster._worker_nodes:
+                    node.clock_down()
+        logger.info("Simulation started.")
 
         while True:
             simtottime = (
@@ -272,11 +230,10 @@ class Simulation:
                 realtottime = (
                     datetime.now() - self._simulation_time.get_origin_datetime()
                 )  # Real Time
-                logger.info("No more jobs!")
                 logger.info(
-                    f"Ending simulation at {self._simulation_time.get_current_datetime()}"
+                    "No jobs left to run or queue; ending the simulation at %s.",
+                    self._simulation_time.get_current_datetime(),
                 )
-                logger.info("Simulation Finished. Check logs directory for output")
                 self._datalogger.print_summary(
                     True,
                     self._peaktime_str,
@@ -284,18 +241,19 @@ class Simulation:
                     self._simulation_time.get_timestep(),
                     realtottime.total_seconds(),
                 )
+                self._log_finished()
                 sys.exit()
 
-            # Second end condition: When two weeks in simulation time has passed.
+            # Second end condition: simulation_length seconds of simulation time have passed.
             if simtottime.total_seconds() >= self._simulation_length:
                 realtottime = (
                     datetime.now() - self._simulation_time.get_origin_datetime()
                 )  # Real Time
-                logger.info("You have been running for a week! Time to stop")
                 logger.info(
-                    f"Ending simulation at {self._simulation_time.get_current_datetime()}"
+                    "Reached the simulation length of %s s; ending the simulation at %s.",
+                    self._simulation_length,
+                    self._simulation_time.get_current_datetime(),
                 )
-                logger.info("Simulation Finished. Check logs directory for output")
                 self._datalogger.print_summary(
                     True,
                     self._peaktime_str,
@@ -303,6 +261,7 @@ class Simulation:
                     self._simulation_time.get_timestep(),
                     realtottime.total_seconds(),
                 )
+                self._log_finished()
                 sys.exit()
 
             # Move forward in time
