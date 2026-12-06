@@ -83,9 +83,10 @@ def _load_frequency_map(frequency_csv: Path, strict: bool = True):
 def load_cluster_inventory(
     machinegroups_inventory_csv: str | Path,
     frequency_dependence_csv: str | Path,
+    verification_result,
     cluster_name: str | None = None,
     strict: bool = True,
-) -> tuple[dict[str, int], list[WorkerNode]]:
+) -> None:
     """Load the cluster inventory and initialize `WorkerNode` objects.
 
     Parameters
@@ -94,6 +95,8 @@ def load_cluster_inventory(
         Path to the machine inventory CSV.
     frequency_dependence_csv: str | Path
         Path to the frequency dependence CSV.
+    verification_result: VerificationResult
+        The object stores the result from parsing CSV files.
     cluster_name: str | None, optional
         From the ``cluster(main_Puppet_hostgroup)`` column.
     strict: bool, optional
@@ -111,8 +114,6 @@ def load_cluster_inventory(
     frequency_dependence_csv = _resolve_path(frequency_dependence_csv)
 
     frequencies_by_node = _load_frequency_map(frequency_dependence_csv, strict=strict)
-    inventory = {}
-    worker_nodes = []
 
     with machinegroups_inventory_csv.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -133,7 +134,7 @@ def load_cluster_inventory(
                 )
                 if strict:
                     raise KeyError(message)
-                logger.warning(message)
+                verification_result.warn(message)
                 continue
 
             try:
@@ -147,13 +148,13 @@ def load_cluster_inventory(
                 )
                 if strict:
                     raise ValueError(message) from exc
-                logger.warning(message)
+                verification_result.warn(message)
                 continue
 
-            inventory[node_key] = quantity
+            verification_result.inventory[node_key] = quantity
             for node_number in range(quantity):
                 # Adds the quantity of nodes specified in the Simulation.
-                worker_nodes.append(
+                verification_result.worker_nodes.append(
                     WorkerNode(
                         node_key,
                         node_number,
@@ -166,11 +167,3 @@ def load_cluster_inventory(
                         int(row.get("installation_date", "").strip()),
                     )
                 )
-
-    logger.info(
-        "Loaded %d worker node types from %s and %s",
-        len(inventory),
-        machinegroups_inventory_csv,
-        frequency_dependence_csv,
-    )
-    return inventory, worker_nodes

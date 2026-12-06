@@ -113,7 +113,7 @@ def test_middaymaxcd_triggers_when_no_update_lands_in_the_minute_window(
     config["Simulation"]["desired_starttime"] = "2024-01-16 10:45"
     config["Simulation"]["simulation_length"] = 18000
     config["Simulation"]["timestep"] = 3600
-    config["output"]["verbosity"] = "medium"
+    config["output"]["verbosity"] = "high"
 
     run = run_simulation(config, "middaymaxcd_offset")
 

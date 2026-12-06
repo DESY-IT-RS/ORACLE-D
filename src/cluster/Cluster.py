@@ -65,10 +65,11 @@ class Cluster:
         self._energy_and_carbon_consumed_handler = None
         self._peaktime_energy_and_carbon_consumed_handler = None
         self._occupancy_handler = None
+        self._daily_power = 0
 
         self._carbondata = carbon_intensity_data
         self._energy_saving_try = es_gimmick
-        self._cditerant = 0  # Create an iterant that marks place in the carbon data list w.r.t simulation time to be incrimented w.r.t the timestep of the simulation.
+        self._cditerant = 0  # Create an iterant that marks place in the carbon data list w.r.t simulation time to be incremented w.r.t the timestep of the simulation.
         self._CIThresholdValue = carbon_intensity_threshold
         self._in_clkdown = (
             False  # Flags to make decisions based on the status of the cluster.
@@ -134,8 +135,10 @@ class Cluster:
         ### Running jobs ###
 
         #        if self._simulation_time.get_current_datetime().strftime('%H:%M') in ('00:00','00:01','00:02','00:03','00:04','00:05','00:06','00:07','00:08','00:09'):
-        day = self._simulation_time.get_current_datetime().strftime("%d/%m/%Y")
+        day = self._simulation_time.get_current_datetime().date()
         if day != self._last_day:
+            sim_logger.debug(f"Daily power dissipated: {self._daily_power} kWh")
+            self._daily_power = 0
             self._days += 1
             sim_logger.info(
                 f"{day}: Simulation Day {self._days!s}, {len(self._queued_jobs)} jobs in queue"
@@ -146,6 +149,7 @@ class Cluster:
             worker_node.update()
 
         ### Queues ###
+        count_scheduled = 0
         # Try to start the next queued job
         next_job = self._queued_jobs.popleft() if self._queued_jobs else None
         # Try to fill nodes in order
@@ -153,9 +157,14 @@ class Cluster:
             while next_job is not None and worker_node.can_schedule_job(next_job):
                 worker_node.start_job(next_job)
                 next_job = self._queued_jobs.popleft() if self._queued_jobs else None
+                count_scheduled += 1
         # If we failed to allocate the next queued job to a node
         if next_job is not None:
             self._queued_jobs.appendleft(next_job)
+        if count_scheduled > 0:
+            sim_logger.debug(
+                f"{self._simulation_time.get_current_str()}: Scheduled {count_scheduled} jobs"
+            )
 
         # ---------------------------------
         #    Termination Check
@@ -298,7 +307,7 @@ class Cluster:
                 self._timestep_power_dissipated, self._timestep_carbon_consumed
             )
 
-        sim_logger.debug(f"Power dissipated: {self._timestep_power_dissipated}")
+        self._daily_power += self._timestep_power_dissipated
         self._timestep_power_dissipated = 0  # Reset the accumulator every time-step
 
     @property

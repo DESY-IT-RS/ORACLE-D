@@ -24,7 +24,7 @@
     "incoming_timestep": 3600
   },
   "output": {
-    "verbosity": "low",
+    "verbosity": "medium",
     "debug": false,
     "log_dir": "logs/runs",
     "run_label": "integration-test"

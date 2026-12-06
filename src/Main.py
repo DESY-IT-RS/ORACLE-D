@@ -36,57 +36,49 @@ def _default_config_path():
 
 
 def main(config_path=None, verify_only=False):
+    # Setup Initial Logging
+    Logging.setup_initial_logging()
+    verify_logger = Logging.get_verify_logger()
     if config_path is None:
         config_path = _default_config_path()
-
+        verify_logger.debug(f"Using default config {config_path}")
+    # Load config
     try:
         with open(config_path) as f:
             config = json.load(f)
+            verify_logger.info(f"Loaded config from {config_path}")
     except (OSError, json.JSONDecodeError) as exc:
-        print(f"Cannot read config file {config_path}: {exc}", file=sys.stderr)
+        verify_logger.critical(f"Cannot read config file {config_path}: {exc}")
         sys.exit(1)
 
-    # Check the whole config and its data files before anything is written.
+    Logging.set_logging_levels(config["output"]["verbosity"])
+    # Verify config and data
     verified = Verification.verify_config(config)
-    # With --verify-only the report is the output, so it lists every passed check on stdout.
-    if verify_only:
-        if not Verification.report(
-            verified, config_path, stream=sys.stdout, show_passed=True
-        ):
-            sys.exit(1)
-        print(f"Configuration check for {config_path} passed.")
-        return
+    verify_logger.info(
+        f"{len(verified.errors)} errors | {len(verified.warnings)} warnings | {len(verified.passed)} passed."
+    )
     if not verified.ok:
-        Verification.report(verified, config_path)
+        verify_logger.critical("Verification failed! Exiting.")
         sys.exit(1)
+    verify_logger.info("Verification complete!")
+    if verify_only:
+        sys.exit(0)
 
-    # Fix a clock-time start once, so the checked carbon window is the simulated one.
-    if config["Simulation"]["desired_starttime"] is None:
-        config["Simulation"]["desired_starttime"] = verified.start_time
-
+    # Setup full logging
     run_dir = Logging.create_run_directory(config)
     with open(os.path.join(run_dir, "config.json"), "w") as outfile:
         json.dump(config, outfile, indent=4)
         outfile.write("\n")
     Logging.configure_logger(run_dir)
-
-    verbosity_raw = config["output"]["verbosity"]
-    valid_verbosity = Logging.set_logging_levels(verbosity_raw)
     logger = Logging.get_logger()
-    if not valid_verbosity:
-        logger.warning(f"Invalid verbosity {verbosity_raw}, set to 'low' as default.")
+
     logger.info(f"Writing run output to {run_dir}")
 
     # Without errors, the warnings go through the logger: to the terminal and simulation.log.
     for message in verified.warnings:
         logger.warning(message)
 
-    sim = Simulation(
-        config,
-        verified.inventory,
-        verified.worker_nodes,
-        verified.carbon_data,
-    )
+    sim = Simulation(config, verified)
 
     sim.start()
     # sim2 = Simulation('eveningclock') # Clock down the node at 5pm and up at 9pm
