@@ -51,7 +51,7 @@ def main(config_path=None, verify_only=False):
         verify_logger.critical(f"Cannot read config file {config_path}: {exc}")
         sys.exit(1)
 
-    Logging.set_logging_levels(config["output"]["verbosity"])
+    Logging.set_logging_levels(config.get("output", {}).get("verbosity", "medium"))
     # Verify config and data
     verified = Verification.verify_config(config)
     verify_logger.info(
