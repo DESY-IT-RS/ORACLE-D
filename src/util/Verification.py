@@ -156,11 +156,24 @@ def verify_config(config, now=None):
     return result
 
 
-def report(result, config_path=None, stream=None, show_passed=False):
+def report(result, show_summary=False):
     """Print the final summary of the verification."""
     verify_logger.info(
         f"{len(result.errors)} errors | {len(result.warnings)} warnings | {len(result.passed)} passed."
     )
+    if show_summary:
+        header = "Verification Summary:"
+        separator = "=" * len(header)
+        verify_logger.info(f"{header}\n{separator}")
+        for category, items in [
+            ("ERRORS", result.errors),
+            ("WARNINGS", result.warnings),
+            ("PASSED", result.passed),
+        ]:
+            content = (
+                "\n".join(f"  - {item}" for item in items) if items else "  - None"
+            )
+            verify_logger.info(f"{category}:\n{content}")
 
 
 def _check_simulation(section, now, result):
@@ -179,7 +192,7 @@ def _check_simulation(section, now, result):
                 f"Simulation.desired_starttime {raw_start!r} must be 'YYYY-MM-DD HH:MM' or null."
             )
     result.start_time = start
-    verify_logger.debug(f"Simulation start:\t{start}")
+    result.succeed(f"Simulation start:\t{start.strftime(START_TIME_FORMAT)}")
     # A timestep of 0 never advances the clock, so the run would never end.
     for key in ("simulation_length", "timestep"):
         if not _is_count(section[key], 1):
@@ -193,7 +206,7 @@ def _check_simulation(section, now, result):
         if section["timestep"] > 0
         else start
     )
-    verify_logger.debug(f"Simulation end:\t\t{result.end_time}")
+    result.succeed(f"Simulation end:\t\t{result.end_time.strftime(START_TIME_FORMAT)}")
     # Cluster matches policies by substring, so a typo would silently run as 'none'.
     if section["savings_policy"] not in VALID_SAVINGS_POLICIES:
         result.fail(

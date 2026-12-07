@@ -59,7 +59,7 @@ def test_verify_only_checks_without_running(tmp_path, minimal_config):
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "0 errors | 0 warnings | 12 passed." in result.stdout
+    assert "0 errors | 0 warnings | 14 passed." in result.stdout
     assert not minimal_config.run_base_dir.exists()
 
 
