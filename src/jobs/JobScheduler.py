@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
 #                     and the University of Glasgow
-# Authors: Dwayne Spiteri and Gordon Stewart.
 # For more information about rights and fair use please refer to src/Main.py.
-# For full detailed and legal infomration please read the LICENSE and NOTICE
+# For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
 
@@ -98,8 +97,7 @@ class JobScheduler:
                         else:
                             for _ in range(amount):
                                 self._cluster.submit_job(self._basic_job.create_job())
-                    logger.log(
-                        Logging.EVENT,
+                    logger.debug(
                         "%s: submitted refill jobs %s",
                         self._simulation_time.get_current_datetime(),
                         dict_VO_jobs_per_cycle,

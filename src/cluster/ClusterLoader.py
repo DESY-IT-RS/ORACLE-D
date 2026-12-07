@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
 #                     and the University of Glasgow
-# Authors: Dwayne Spiteri and Gordon Stewart.
+# For more information about rights and fair use please refer to src/Main.py.
+# For full detailed and legal information please read the LICENSE and NOTICE
+#    files in the main directory
+# ===========================================================================
 
 """Runtime loader for cluster node definitions.
 
@@ -82,9 +85,10 @@ def _load_frequency_map(frequency_csv: Path, strict: bool = True):
 def load_cluster_inventory(
     machinegroups_inventory_csv: str | Path,
     frequency_dependence_csv: str | Path,
+    verification_result,
     cluster_name: str | None = None,
     strict: bool = True,
-) -> tuple[dict[str, int], list[WorkerNode]]:
+) -> None:
     """Load the cluster inventory and initialize `WorkerNode` objects.
 
     Parameters
@@ -93,6 +97,8 @@ def load_cluster_inventory(
         Path to the machine inventory CSV.
     frequency_dependence_csv: str | Path
         Path to the frequency dependence CSV.
+    verification_result: VerificationResult
+        The object stores the result from parsing CSV files.
     cluster_name: str | None, optional
         From the ``cluster(main_Puppet_hostgroup)`` column.
     strict: bool, optional
@@ -110,8 +116,6 @@ def load_cluster_inventory(
     frequency_dependence_csv = _resolve_path(frequency_dependence_csv)
 
     frequencies_by_node = _load_frequency_map(frequency_dependence_csv, strict=strict)
-    inventory = {}
-    worker_nodes = []
 
     with machinegroups_inventory_csv.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -132,7 +136,7 @@ def load_cluster_inventory(
                 )
                 if strict:
                     raise KeyError(message)
-                logger.warning(message)
+                verification_result.warn(message)
                 continue
 
             try:
@@ -146,13 +150,13 @@ def load_cluster_inventory(
                 )
                 if strict:
                     raise ValueError(message) from exc
-                logger.warning(message)
+                verification_result.warn(message)
                 continue
 
-            inventory[node_key] = quantity
+            verification_result.inventory[node_key] = quantity
             for node_number in range(quantity):
                 # Adds the quantity of nodes specified in the Simulation.
-                worker_nodes.append(
+                verification_result.worker_nodes.append(
                     WorkerNode(
                         node_key,
                         node_number,
@@ -165,14 +169,6 @@ def load_cluster_inventory(
                         int(row.get("installation_date", "").strip()),
                     )
                 )
-
-    logger.info(
-        "Loaded %d worker node types from %s and %s",
-        len(inventory),
-        machinegroups_inventory_csv,
-        frequency_dependence_csv,
-    )
-    return inventory, worker_nodes
 
 
 def _read_node_json(path: Path) -> WorkerNode:
@@ -246,16 +242,19 @@ def _read_node_json(path: Path) -> WorkerNode:
 
 def load_cluster_directory(
     inventory_dir: str | Path,
+    verification_result,
     pattern: str = "*",
     group: str | None = None,
     strict: bool = True,
-) -> tuple[dict[str, int], list[WorkerNode]]:
+) -> None:
     """Load the cluster from a directory with one inventory JSON file per machine.
 
     Parameters
     ----------
     inventory_dir: str | Path
         Directory with the per-machine JSON files.
+    verification_result: VerificationResult
+        Receives the inventory, the worker nodes and the warnings.
     pattern: str, optional
         Glob pattern of the node files in that directory. Defaults to ``"*"``.
         Matching files that are not JSON objects are skipped with a warning.
@@ -263,13 +262,9 @@ def load_cluster_directory(
         Keep only machines whose ``group`` field equals this; ``None`` keeps all.
     strict: bool, optional
         If True, raise an error on incomplete or invalid node data.
-        If False, log a warning and skip the machine. Defaults to True.
+        If False, warn and skip the machine. Defaults to True.
 
-    Returns
-    ----------
-    tuple: A tuple containing:
-        - An `inventory` dictionary mapping each hostname to 1.
-        - One `WorkerNode` per machine, in file-name order.
+    The inventory maps each hostname to 1; the worker nodes are in file-name order.
     """
     inventory_dir = _resolve_path(inventory_dir)
     if not inventory_dir.is_dir():
@@ -283,7 +278,7 @@ def load_cluster_directory(
         except (UnicodeDecodeError, json.JSONDecodeError):
             node = None
         if not isinstance(node, dict):
-            logger.warning("Skipping %s: not a JSON node file", path)
+            verification_result.warn(f"Skipping {path}: not a JSON node file")
             continue
         if group is not None and node.get("group", "") != group:
             continue
@@ -293,17 +288,17 @@ def load_cluster_directory(
         except ValueError as exc:
             if strict:
                 raise
-            logger.warning("Skipping machine: %s", exc)
+            verification_result.warn(f"Skipping machine: {exc}")
             continue
         if worker_node.hostname in inventory:
             message = f"Duplicate node_id {worker_node.hostname!r} in {path}"
             if strict:
                 raise ValueError(message)
-            logger.warning("Skipping machine: %s", message)
+            verification_result.warn(f"Skipping machine: {message}")
             continue
 
         inventory[worker_node.hostname] = 1
         worker_nodes.append(worker_node)
 
-    logger.info("Loaded %d worker nodes from %s", len(worker_nodes), inventory_dir)
-    return inventory, worker_nodes
+    verification_result.inventory.update(inventory)
+    verification_result.worker_nodes.extend(worker_nodes)

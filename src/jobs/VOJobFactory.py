@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
 #                     and the University of Glasgow
-# Authors: Dwayne Spiteri and Gordon Stewart.
 # For more information about rights and fair use please refer to src/Main.py.
-# For full detailed and legal infomration please read the LICENSE and NOTICE
+# For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
 
@@ -12,9 +11,6 @@ import random
 import numpy as np
 
 from jobs.Jobs import Job
-from util import Logging
-
-logger = Logging.get_logger()
 
 
 class VOJobFactory:
@@ -42,7 +38,6 @@ class VOJobFactory:
         return self._cores_requested
 
     def create_job(self):
-        logger.debug("Creating job")
         self._job_number += 1
         name = f"{self._tag}{self._job_number}"
         return Job(
@@ -64,13 +59,12 @@ class GridPPJobFactory(VOJobFactory):
         return durationmins * 60
 
     def __require_cores(self):
-        # 100% chance of requring 1 core is nothing is specified.
+        # 100% chance of requiring 1 core if nothing is specified.
         if self._cores_requested == None:
             self._cores_requested = 1
         return self._cores_requested
 
     def create_job(self):
-        logger.debug("Creating GridPP production job")
         self._job_number += 1
         name = f"{self._tag}{self._job_number}"
         return Job(
@@ -109,7 +103,6 @@ class ATLASJobFactory(VOJobFactory):
         return self._cores_requested
 
     def create_job(self):
-        logger.debug("Creating ATLAS production job")
         self._job_number += 1
         name = f"{self._tag}{self._job_number}"
         return Job(
@@ -162,7 +155,6 @@ class LHCbJobFactory(VOJobFactory):
         return self._cores_requested
 
     def create_job(self):
-        logger.debug("Creating LHCb production job")
         self._job_number += 1
         name = f"{self._tag}{self._job_number}"
         return Job(

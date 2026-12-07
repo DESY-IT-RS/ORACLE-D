@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
 #                     and the University of Glasgow
-# Authors: Dwayne Spiteri and Gordon Stewart.
 # For more information about rights and fair use please refer to src/Main.py.
-# For full detailed and legal infomration please read the LICENSE and NOTICE
+# For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
+
 from collections import deque
 from datetime import datetime, timedelta
 from typing import Any
@@ -14,13 +14,13 @@ from cluster.WorkerNode import *
 from jobs.Jobs import Job
 from util import Logging
 
-logger = Logging.get_logger()
+root_logger = Logging.get_logger()
+sim_logger = Logging.get_sim_logger()
 
 
 class Cluster:
     def __init__(
         self,
-        config: dict,
         simulation_time: "SimulationTime",
         worker_node_inventory: dict[str, int],
         worker_nodes: list[WorkerNode],
@@ -32,8 +32,6 @@ class Cluster:
 
         Parameters
         ----------
-        config : dict
-            The configuration of the cluster.
         simulation_time : SimulationTime
             The global simulation time.
         worker_node_inventory : dict[WorkerNode,int]
@@ -53,6 +51,9 @@ class Cluster:
         self._worker_nodes = worker_nodes
         for worker_node in self._worker_nodes:
             worker_node.simulation_time = simulation_time
+        root_logger.info(
+            f"Instantiated cluster with {self.get_number_of_nodes()} worker nodes and {self.get_number_of_cores()} cores"
+        )
         self._queued_jobs = deque[Job]()
         self._timestep_power_dissipated = 0
         self._timestep_carbon_consumed = 0
@@ -64,10 +65,11 @@ class Cluster:
         self._energy_and_carbon_consumed_handler = None
         self._peaktime_energy_and_carbon_consumed_handler = None
         self._occupancy_handler = None
+        self._daily_power = 0
 
         self._carbondata = carbon_intensity_data
         self._energy_saving_try = es_gimmick
-        self._cditerant = 0  # Create an iterant that marks place in the carbon data list w.r.t simulation time to be incrimented w.r.t the timestep of the simulation.
+        self._cditerant = 0  # Create an iterant that marks place in the carbon data list w.r.t simulation time to be incremented w.r.t the timestep of the simulation.
         self._CIThresholdValue = carbon_intensity_threshold
         self._in_clkdown = (
             False  # Flags to make decisions based on the status of the cluster.
@@ -76,12 +78,6 @@ class Cluster:
         self._anticipate_clockup = False
 
         self._mission_accomplished = False  # State of completion for the simulation.
-
-        logger.info(
-            "Created cluster with %d worker nodes and %d cores",
-            self.get_number_of_nodes(),
-            self.get_number_of_cores(),
-        )
 
     def set_datalogger_handlers(
         self,
@@ -124,25 +120,6 @@ class Cluster:
                 return True
         return False
 
-    def clock_all_nodes(self, change, reason, steps=1):
-        """Apply a frequency change (e.g. WorkerNode.clock_down) to every node and log it once."""
-        unchanged = 0
-        for worker_node in self._worker_nodes:
-            frequency_before = worker_node.running_frequency
-            for _ in range(steps):
-                change(worker_node)
-            unchanged += worker_node.running_frequency == frequency_before
-        message = "%s: %s (%d nodes"
-        args = [
-            self._simulation_time.get_current_datetime(),
-            reason,
-            len(self._worker_nodes),
-        ]
-        if unchanged:
-            message += ", %d of them already at that limit"
-            args.append(unchanged)
-        logger.log(Logging.EVENT, message + ")", *args)
-
     def cluster_occupancy(self):
         coresavail = 0
         coresused = 0
@@ -158,16 +135,21 @@ class Cluster:
         ### Running jobs ###
 
         #        if self._simulation_time.get_current_datetime().strftime('%H:%M') in ('00:00','00:01','00:02','00:03','00:04','00:05','00:06','00:07','00:08','00:09'):
-        day = self._simulation_time.get_current_datetime().strftime("%d/%m/%Y")
+        day = self._simulation_time.get_current_datetime().date()
         if day != self._last_day:
+            sim_logger.debug(f"Daily power dissipated: {self._daily_power} kWh")
+            self._daily_power = 0
             self._days += 1
-            logger.log(Logging.EVENT, "Simulation day %d: %s", self._days, day)
+            sim_logger.info(
+                f"{day}: Simulation Day {self._days!s}, {len(self._queued_jobs)} jobs in queue"
+            )
             self._last_day = day
 
         for worker_node in self._worker_nodes:
             worker_node.update()
 
         ### Queues ###
+        count_scheduled = 0
         # Try to start the next queued job
         next_job = self._queued_jobs.popleft() if self._queued_jobs else None
         # Try to fill nodes in order
@@ -175,9 +157,14 @@ class Cluster:
             while next_job is not None and worker_node.can_schedule_job(next_job):
                 worker_node.start_job(next_job)
                 next_job = self._queued_jobs.popleft() if self._queued_jobs else None
+                count_scheduled += 1
         # If we failed to allocate the next queued job to a node
         if next_job is not None:
             self._queued_jobs.appendleft(next_job)
+        if count_scheduled > 0:
+            sim_logger.debug(
+                f"{self._simulation_time.get_current_str()}: Scheduled {count_scheduled} jobs"
+            )
 
         # ---------------------------------
         #    Termination Check
@@ -209,73 +196,75 @@ class Cluster:
             nine_pm = now.replace(hour=21, minute=0, second=0, microsecond=0)
             steps = 2 if self._energy_saving_try == "cdcd1721" else 1
             if previous_update < five_pm <= now:
-                self.clock_all_nodes(
-                    WorkerNode.clock_down, f"5pm, clocking down {steps} step(s)", steps
-                )
+                sim_logger.info(f"It's 5:00pm: clock down {steps}x!")
+                for _ in range(steps):
+                    for worker_node in self._worker_nodes:
+                        worker_node.clock_down()
 
             if previous_update < nine_pm <= now:
-                self.clock_all_nodes(
-                    WorkerNode.clock_up, f"9pm, clocking up {steps} step(s)", steps
-                )
+                sim_logger.info(f"It's 9:00pm: clock up {steps}x!")
+                for _ in range(steps):
+                    for worker_node in self._worker_nodes:
+                        worker_node.clock_up()
 
         # Grid summer saving program is to clock running nodes down to their lowest values from 11:30 to 15:30
         if "middaymaxcd" in self._energy_saving_try:
             half_past_eleven = now.replace(hour=11, minute=30, second=0, microsecond=0)
             half_past_three = now.replace(hour=15, minute=30, second=0, microsecond=0)
             if previous_update < half_past_eleven <= now:
-                self.clock_all_nodes(
-                    WorkerNode.clock_minimum, "11:30, clocking down to the minimum"
+                sim_logger.info(
+                    "It's 11:30am time to clock the nodes all the way down!"
                 )
+                for worker_node in self._worker_nodes:
+                    worker_node.clock_minimum()
 
             if previous_update < half_past_three <= now:
-                self.clock_all_nodes(
-                    WorkerNode.clock_maximum, "15:30, clocking up to the maximum"
-                )
+                sim_logger.info("It's 3:30pm time to clock the nodes all the way up!")
+                for worker_node in self._worker_nodes:
+                    worker_node.clock_maximum()
 
         # Clocking down nodes when the next hh timesegment is forecast to have "high" or "very high" usage.
         # A better and more reliable way is to dampen the transition by instead using the numerical equivalent of high which is 200 (g(C02)/kWh).
         # and requiring the forecast usage to be 205 to switch into clockdown and 195 to switch out of it.
         # Even better yet, we can just a threshold that can be user generated.
         if "highforecast" in self._energy_saving_try:
+            # In the final segment there is no next forecast; keep using the last one.
+            next_segment = min(self._cditerant + 1, len(self._carbondata) - 1)
             if self._anticipate_clkdown:
-                self.clock_all_nodes(
-                    WorkerNode.clock_down, "high forecast, clocking down 1 step"
-                )
+                for worker_node in self._worker_nodes:
+                    worker_node.clock_down()
                 self._anticipate_clkdown = False
                 self._in_clkdown = True
 
             if self._anticipate_clockup:
-                self.clock_all_nodes(
-                    WorkerNode.clock_up, "forecast back down, clocking up 1 step"
-                )
+                for worker_node in self._worker_nodes:
+                    worker_node.clock_up()
                 self._anticipate_clockup = False
                 self._in_clkdown = False
 
             if (
                 self._in_clkdown == False
-                and float(self._carbondata[self._cditerant + 1][1])
+                and float(self._carbondata[next_segment][1])
                 > self._CIThresholdValue + 5
             ):
-                logger.log(
-                    Logging.EVENT,
+                sim_logger.info(
                     "%s: forecast %s gCO2e/kWh for the next segment is above the threshold, "
                     "clocking down at the next timestep",
                     now,
-                    self._carbondata[self._cditerant + 1][1],
+                    self._carbondata[next_segment][1],
                 )
                 self._anticipate_clkdown = True
 
             if (
                 self._in_clkdown == True
-                and float(self._carbondata[self._cditerant + 1][1])
+                and float(self._carbondata[next_segment][1])
                 < self._CIThresholdValue - 5
             ):
-                logger.log(
-                    Logging.EVENT,
+                sim_logger.info(
                     "%s: forecast %s gCO2e/kWh for the next segment is below the threshold, "
                     "clocking up at the next timestep",
                     now,
-                    self._carbondata[self._cditerant + 1][1],
+                    self._carbondata[next_segment][1],
                 )
                 self._anticipate_clockup = True
 
@@ -318,7 +307,7 @@ class Cluster:
                 self._timestep_power_dissipated, self._timestep_carbon_consumed
             )
 
-        # print(self._timestep_power_dissipated) #For debugging
+        self._daily_power += self._timestep_power_dissipated
         self._timestep_power_dissipated = 0  # Reset the accumulator every time-step
 
     @property

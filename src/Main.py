@@ -4,7 +4,7 @@
 # ========================================================================
 # Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
 #                     and the University of Glasgow
-# Authors: Dwayne Spiteri and Gordon Stewart.
+# Original Authors: Dwayne Spiteri and Gordon Stewart.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -30,65 +30,55 @@ from pathlib import Path
 from simulation.Simulation import Simulation
 from util import Logging, Verification
 
-logger = Logging.get_logger()
-
 
 def _default_config_path():
     return Path(__file__).parent.parent / "config.json"
 
 
 def main(config_path=None, verify_only=False):
+    # Setup Initial Logging
+    Logging.setup_initial_logging()
+    verify_logger = Logging.get_verify_logger()
     if config_path is None:
         config_path = _default_config_path()
-
+        verify_logger.debug(f"Using default config {config_path}")
+    # Load config
     try:
         with open(config_path) as f:
             config = json.load(f)
+            verify_logger.info(f"Loaded config from {config_path}")
     except (OSError, json.JSONDecodeError) as exc:
-        print(f"Cannot read config file {config_path}: {exc}", file=sys.stderr)
+        verify_logger.critical(f"Cannot read config file {config_path}: {exc}")
         sys.exit(1)
 
-    # Check the whole config and its data files before anything is written.
+    Logging.set_logging_levels(config.get("output", {}).get("verbosity", "medium"))
+    # Verify config and data
     verified = Verification.verify_config(config)
-    # With --verify-only the report is the output, so it lists every passed check on stdout.
-    if verify_only:
-        if not Verification.report(
-            verified, config_path, stream=sys.stdout, show_passed=True
-        ):
-            sys.exit(1)
-        print(f"Configuration check for {config_path} passed.")
-        return
-    if not verified.ok:
-        Verification.report(verified, config_path)
-        sys.exit(1)
-
-    # Fix a clock-time start once, so the checked carbon window is the simulated one.
-    if config["Simulation"]["desired_starttime"] is None:
-        config["Simulation"]["desired_starttime"] = verified.start_time
-
-    output_cfg = config.setdefault("output", {})
-    config["output"]["verbosity"] = Logging.normalize_verbosity(
-        output_cfg.get("verbosity")
+    verify_logger.info(
+        f"{len(verified.errors)} errors | {len(verified.warnings)} warnings | {len(verified.passed)} passed."
     )
+    if not verified.ok:
+        verify_logger.critical("Verification failed! Exiting.")
+        sys.exit(1)
+    verify_logger.info("Verification complete!")
+    if verify_only:
+        sys.exit(0)
 
+    # Setup full logging
     run_dir = Logging.create_run_directory(config)
     with open(os.path.join(run_dir, "config.json"), "w") as outfile:
         json.dump(config, outfile, indent=4)
         outfile.write("\n")
+    Logging.configure_logger(run_dir)
+    logger = Logging.get_logger()
 
-    Logging.configure_logger(logger, Logging.log_level(config["output"]), run_dir)
-    logger.info("Writing run output to %s", run_dir)
+    logger.info(f"Writing run output to {run_dir}")
 
     # Without errors, the warnings go through the logger: to the terminal and simulation.log.
     for message in verified.warnings:
         logger.warning(message)
 
-    sim = Simulation(
-        config,
-        verified.inventory,
-        verified.worker_nodes,
-        verified.carbon_data,
-    )
+    sim = Simulation(config, verified)
 
     sim.start()
     # sim2 = Simulation('eveningclock') # Clock down the node at 5pm and up at 9pm

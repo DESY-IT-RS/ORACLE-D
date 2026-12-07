@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
 #                     and the University of Glasgow
-# Authors: Dwayne Spiteri and Gordon Stewart.
 # For more information about rights and fair use please refer to src/Main.py.
-# For full detailed and legal infomration please read the LICENSE and NOTICE
+# For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
 
@@ -13,6 +12,7 @@ import os
 from util import Logging
 
 logger = Logging.get_logger()
+job_logger = Logging.get_job_logger()
 
 
 class DataLogger:
@@ -50,8 +50,7 @@ class DataLogger:
         pass
 
     def job_start(self, job, worker_node):
-        logger.log(
-            Logging.DETAIL,
+        job_logger.debug(
             "Starting job %s on node %s at %s",
             job,
             worker_node.hostname,
@@ -61,8 +60,7 @@ class DataLogger:
         self._jobs_total_cores_used += job.cores_req
 
     def job_finish(self, job, worker_node):
-        logger.log(
-            Logging.DETAIL,
+        job_logger.debug(
             "Job %s finished on node %s at %s",
             job,
             worker_node.hostname,
@@ -80,7 +78,7 @@ class DataLogger:
         This should pass power dissipated in per timestep (kWh) such that the total consumption is in kiloWatt-hours
         This should pass carbon consumed in per timestep (g/kWh) such that the total consumption is in grams/kiloWatt-hours
         """
-        # logger.info(f'Cluster {cluster} consumed {cluster.instantaneous_power_consumed} W')
+        # logger.debug(f'Cluster {cluster} consumed {cluster.instantaneous_power_consumed} W')
         self._total_energy_consumed += timestep_energy_consumed  # kWh
         self._total_carbon_consumed += (
             timestep_energy_consumed * timestep_carbon_consumed_per_unit_energy
@@ -107,7 +105,6 @@ class DataLogger:
     def print_summary(
         self,
         summary_file,
-        additional_description,
         peaktime_str,
         total_simulated_time,
         timestepinsec,

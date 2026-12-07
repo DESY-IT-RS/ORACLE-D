@@ -5,6 +5,7 @@ import pytest
 
 from cluster.ClusterLoader import load_cluster_directory, load_cluster_inventory
 from cluster.WorkerNode import WorkerNode
+from util.Verification import VerificationResult
 
 FREQUENCY_HEADER = "hostname,type,subtype,latest measurement,frequency_power_hepscore\n"
 INVENTORY_HEADER = (
@@ -16,21 +17,23 @@ INVENTORY_HEADER = (
 
 
 def test_load_cluster_inventory_from_minimal_csvs(fixture_paths):
-    inventory, worker_nodes = load_cluster_inventory(
+    result = VerificationResult()
+    load_cluster_inventory(
         fixture_paths.inventory_csv,
         fixture_paths.frequency_csv,
+        result,
         cluster_name="TEST",
         strict=True,
     )
 
-    assert len(inventory) == 1
+    assert len(result.inventory) == 1
 
-    node_type, quantity = next(iter(inventory.items()))
+    node_type, quantity = next(iter(result.inventory.items()))
     assert node_type == "TESTNODE_0"
     assert quantity == 1
 
-    assert len(worker_nodes) == 1
-    worker_node = worker_nodes[0]
+    assert len(result.worker_nodes) == 1
+    worker_node = result.worker_nodes[0]
 
     assert isinstance(worker_node, WorkerNode)
     assert worker_node.hostname == "TESTNODE_0-001"
@@ -42,15 +45,17 @@ def test_load_cluster_inventory_from_minimal_csvs(fixture_paths):
 
 
 def test_load_cluster_inventory_respects_cluster_filter(fixture_paths):
-    inventory, worker_nodes = load_cluster_inventory(
+    result = VerificationResult()
+    load_cluster_inventory(
         fixture_paths.inventory_csv,
         fixture_paths.frequency_csv,
+        result,
         cluster_name="OTHER",
         strict=True,
     )
 
-    assert inventory == {}
-    assert worker_nodes == []
+    assert result.inventory == {}
+    assert result.worker_nodes == []
 
 
 def test_load_cluster_inventory_strict_raises_on_malformed_frequency_entry(
@@ -63,7 +68,11 @@ def test_load_cluster_inventory_strict_raises_on_malformed_frequency_entry(
 
     with pytest.raises(ValueError):
         load_cluster_inventory(
-            fixture_paths.inventory_csv, frequency_csv, cluster_name="TEST", strict=True
+            fixture_paths.inventory_csv,
+            frequency_csv,
+            VerificationResult(),
+            cluster_name="TEST",
+            strict=True,
         )
 
 
@@ -76,13 +85,18 @@ def test_load_cluster_inventory_lenient_skips_malformed_frequency_entry(
         + "test-node,TESTNODE,0,2024-01-01T00:00:00,3000_200,3000_200_1939.60\n"
     )
 
-    inventory, worker_nodes = load_cluster_inventory(
-        fixture_paths.inventory_csv, frequency_csv, cluster_name="TEST", strict=False
+    result = VerificationResult()
+    load_cluster_inventory(
+        fixture_paths.inventory_csv,
+        frequency_csv,
+        result,
+        cluster_name="TEST",
+        strict=False,
     )
 
-    assert len(inventory) == 1
+    assert len(result.inventory) == 1
 
-    worker_node = worker_nodes[0]
+    worker_node = result.worker_nodes[0]
 
     assert worker_node.frequencies_available == [3.0]
     assert worker_node.HEPScore_vs_frequency == [1939.60]
@@ -99,7 +113,11 @@ def test_load_cluster_inventory_strict_raises_on_missing_frequency_data(
 
     with pytest.raises(KeyError):
         load_cluster_inventory(
-            fixture_paths.inventory_csv, frequency_csv, cluster_name="TEST", strict=True
+            fixture_paths.inventory_csv,
+            frequency_csv,
+            VerificationResult(),
+            cluster_name="TEST",
+            strict=True,
         )
 
 
@@ -112,12 +130,17 @@ def test_load_cluster_inventory_lenient_skips_node_without_frequency_data(
         + "other-node,OTHERNODE,0,2024-01-01T00:00:00,3000_200_1939.60\n"
     )
 
-    inventory, worker_nodes = load_cluster_inventory(
-        fixture_paths.inventory_csv, frequency_csv, cluster_name="TEST", strict=False
+    result = VerificationResult()
+    load_cluster_inventory(
+        fixture_paths.inventory_csv,
+        frequency_csv,
+        result,
+        cluster_name="TEST",
+        strict=False,
     )
 
-    assert inventory == {}
-    assert worker_nodes == []
+    assert result.inventory == {}
+    assert result.worker_nodes == []
 
 
 def test_load_cluster_inventory_strict_raises_on_invalid_numeric_inventory_value(
@@ -132,7 +155,11 @@ def test_load_cluster_inventory_strict_raises_on_invalid_numeric_inventory_value
 
     with pytest.raises(ValueError):
         load_cluster_inventory(
-            inventory_csv, fixture_paths.frequency_csv, cluster_name="TEST", strict=True
+            inventory_csv,
+            fixture_paths.frequency_csv,
+            VerificationResult(),
+            cluster_name="TEST",
+            strict=True,
         )
 
 
@@ -146,12 +173,17 @@ def test_load_cluster_inventory_lenient_skips_invalid_numeric_inventory_value(
         "1939.60,2024,TEST,1,2,8,50,200\n"
     )
 
-    inventory, worker_nodes = load_cluster_inventory(
-        inventory_csv, fixture_paths.frequency_csv, cluster_name="TEST", strict=False
+    result = VerificationResult()
+    load_cluster_inventory(
+        inventory_csv,
+        fixture_paths.frequency_csv,
+        result,
+        cluster_name="TEST",
+        strict=False,
     )
 
-    assert inventory == {}
-    assert worker_nodes == []
+    assert result.inventory == {}
+    assert result.worker_nodes == []
 
 
 # ---------------------------------------------------------------------------
@@ -172,16 +204,23 @@ def _copy_nodes(fixture_paths, tmp_path, edit=None):
     return tmp_path
 
 
-def test_load_cluster_directory_builds_one_node_per_machine_file(fixture_paths, caplog):
-    inventory, worker_nodes = load_cluster_directory(
-        fixture_paths.node_dir, strict=True
-    )
+def _load_directory(node_dir, **kwargs):
+    result = VerificationResult()
+    load_cluster_directory(node_dir, result, **kwargs)
+    return result
 
-    assert inventory == {"node-a.test": 1, "node-b.test": 1}
-    assert [node.hostname for node in worker_nodes] == ["node-a.test", "node-b.test"]
-    assert "clush_command" in caplog.text
 
-    node_a, node_b = worker_nodes
+def test_load_cluster_directory_builds_one_node_per_machine_file(fixture_paths):
+    result = _load_directory(fixture_paths.node_dir, strict=True)
+
+    assert result.inventory == {"node-a.test": 1, "node-b.test": 1}
+    assert [node.hostname for node in result.worker_nodes] == [
+        "node-a.test",
+        "node-b.test",
+    ]
+    assert any("clush_command" in warning for warning in result.warnings)
+
+    node_a, node_b = result.worker_nodes
     assert node_a.number_of_cores == 2
     assert node_a.max_RAM == 8.0
     assert node_a.powerusage_idle == 50.0 / 3600
@@ -198,11 +237,11 @@ def test_load_cluster_directory_builds_one_node_per_machine_file(fixture_paths, 
 
 
 def test_load_cluster_directory_filters_on_group_and_pattern(fixture_paths):
-    inventory, _ = load_cluster_directory(fixture_paths.node_dir, group="OTHER")
-    assert inventory == {"node-b.test": 1}
+    result = _load_directory(fixture_paths.node_dir, group="OTHER")
+    assert result.inventory == {"node-b.test": 1}
 
-    inventory, _ = load_cluster_directory(fixture_paths.node_dir, pattern="*node-a*")
-    assert inventory == {"node-a.test": 1}
+    result = _load_directory(fixture_paths.node_dir, pattern="*node-a*")
+    assert result.inventory == {"node-a.test": 1}
 
 
 @pytest.mark.parametrize(
@@ -234,10 +273,11 @@ def test_load_cluster_directory_incomplete_node(fixture_paths, tmp_path, edit, m
     node_dir = _copy_nodes(fixture_paths, tmp_path, edit_node_b)
 
     with pytest.raises(ValueError, match=message):
-        load_cluster_directory(node_dir, strict=True)
+        _load_directory(node_dir, strict=True)
 
-    inventory, _ = load_cluster_directory(node_dir, strict=False)
-    assert inventory == {"node-a.test": 1}
+    result = _load_directory(node_dir, strict=False)
+    assert result.inventory == {"node-a.test": 1}
+    assert any(message in warning for warning in result.warnings)
 
 
 def test_load_cluster_directory_duplicate_node_id(fixture_paths, tmp_path):
@@ -246,27 +286,27 @@ def test_load_cluster_directory_duplicate_node_id(fixture_paths, tmp_path):
     )
 
     with pytest.raises(ValueError, match="Duplicate node_id 'same.test'"):
-        load_cluster_directory(node_dir, strict=True)
+        _load_directory(node_dir, strict=True)
 
-    inventory, _ = load_cluster_directory(node_dir, strict=False)
-    assert inventory == {"same.test": 1}
+    result = _load_directory(node_dir, strict=False)
+    assert result.inventory == {"same.test": 1}
 
 
 def test_load_cluster_directory_missing_directory(tmp_path):
     with pytest.raises(FileNotFoundError):
-        load_cluster_directory(tmp_path / "missing")
+        _load_directory(tmp_path / "missing")
 
 
 def test_shipped_default_machine_files_match_the_default_csvs():
     data_dir = Path(__file__).resolve().parents[2] / "data" / "cluster"
-    _, csv_nodes = load_cluster_inventory(
+    csv_result = VerificationResult()
+    load_cluster_inventory(
         data_dir / "default-machinegroups_inventory.csv",
         data_dir / "default-frequency_dependence.csv",
+        csv_result,
         cluster_name="DEFAULT",
     )
-    _, json_nodes = load_cluster_directory(
-        data_dir / "default-machines", group="DEFAULT"
-    )
+    json_result = _load_directory(data_dir / "default-machines", group="DEFAULT")
 
     def describe(node):
         return (
@@ -281,5 +321,7 @@ def test_shipped_default_machine_files_match_the_default_csvs():
             node.year,
         )
 
-    assert len(json_nodes) == 310
-    assert [describe(n) for n in json_nodes] == [describe(n) for n in csv_nodes]
+    assert len(json_result.worker_nodes) == 310
+    assert [describe(n) for n in json_result.worker_nodes] == [
+        describe(n) for n in csv_result.worker_nodes
+    ]

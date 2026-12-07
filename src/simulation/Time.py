@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
 #                     and the University of Glasgow
-# Authors: Dwayne Spiteri and Gordon Stewart.
 # For more information about rights and fair use please refer to src/Main.py.
-# For full detailed and legal infomration please read the LICENSE and NOTICE
+# For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
 
@@ -15,37 +14,13 @@ logger = Logging.get_logger()
 
 
 class SimulationTime:
-    def __init__(self, config_or_time, time=None):
-        self._time = None
-        self._start_time = None
+    def __init__(self, time):
+        self._time = time
+        self._start_time = time
         self._timestep_seconds = 600
 
-        # Backward compatible signatures:
-        # - SimulationTime(config, time)
-        # - SimulationTime(time_string)
-        if not isinstance(config_or_time, dict):
-            time = config_or_time if time is None else time
-
-        if time is None:
-            self.set_to_current_time()
-        else:
-            self.set_to_time(datetime.strptime(time, "%Y-%m-%d %H:%M"))
-
-        self._start_time = self._time
-
         self._origin = datetime.now()
-
-        logger.debug("Set origin: %s", self._origin)
-
-    def set_to_current_time(self):
-        stringtime = datetime.now().strftime("%Y-%m-%d %H:%M")
-        self.set_to_time(
-            datetime.strptime(stringtime, "%Y-%m-%d %H:%M")
-        )  # Since you can't seem to directly format a datetime
-
-    def set_to_time(self, time):
-        self._time = time
-        logger.debug("Set to time: %s", self._time)
+        logger.debug(f"Reference origin time: {self._origin}")
 
     @staticmethod
     def find_hh_segment(dt, instruction="current"):
@@ -63,7 +38,6 @@ class SimulationTime:
 
     def advance(self):
         self._time += timedelta(seconds=self._timestep_seconds)
-        logger.debug("Current time: %s", self._time)
 
     def get_start_datetime(self):  # Get the start datetime input into the simulation
         return self._start_time
@@ -73,6 +47,9 @@ class SimulationTime:
 
     def get_current_datetime(self):
         return self._time
+
+    def get_current_str(self):
+        return self._time.strftime("%Y-%m-%d %H:%M")
 
     def get_timestep(self):
         return self._timestep_seconds
