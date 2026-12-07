@@ -1,9 +1,8 @@
-import io
 from datetime import datetime, timedelta
 
 import pytest
 
-from util.Verification import report, verify_config
+from util.Verification import verify_config
 
 CARBON_HEADER = "datetime,forecast[gCO2e/kWh],actual[gCO2e/kWh],fracc,index,dataedit"
 

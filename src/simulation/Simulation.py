@@ -5,7 +5,6 @@
 # For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
-import os
 import sys
 from datetime import datetime, timedelta
 
