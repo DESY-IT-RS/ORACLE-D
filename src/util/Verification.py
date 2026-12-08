@@ -182,7 +182,6 @@ def report(result, config_path=None, stream=None, show_passed=False):
 
 def _check_simulation(section, now, result):
     """Check the Simulation section; return (start, last_update) if the window is valid."""
-    valid = True
     raw_start = section["desired_starttime"]
     # Default start; same rounding as SimulationTime.set_to_current_time().
     start = (now or datetime.now()).replace(second=0, microsecond=0)
