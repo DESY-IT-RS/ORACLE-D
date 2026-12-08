@@ -16,12 +16,13 @@ from datalogger.DataLogger import DataLogger
 from jobs.JobScheduler import JobScheduler
 from simulation.Time import SimulationTime
 from util import Logging
+from util.Verification import VerificationResult
 
 logger = Logging.get_logger()
 
 
 class Simulation:
-    def __init__(self, config, inventory, worker_nodes, carbon_intensity_data):
+    def __init__(self, config, verified_params: VerificationResult):
 
         self.desiredStartTime = config[
             "Simulation"
@@ -29,7 +30,7 @@ class Simulation:
             "desired_starttime"
         ]  # STEVE '2018-01-01 00:30' : Starts at the simulation at a set time can be set to any time you wish in the format '2024-01-12 15:00'
         self._simulation_time = SimulationTime(
-            config, self.desiredStartTime
+            verified_params.start_time
         )  # If you want this to be set to the current time, set desiredStartTime to None
         self._simulation_length = config[
             "Simulation"
@@ -61,7 +62,7 @@ class Simulation:
         self.datafinal_str = datetime.strftime(
             self._simulation_maxfinal_segment, "%Y-%m-%dT%H:%M:%S"
         )
-        self._CIntendata = carbon_intensity_data
+        self._CIntendata = verified_params.carbon_data
 
         self.CIThresholdValue = config[
             "carbon_intensity"
@@ -84,8 +85,8 @@ class Simulation:
         self._cluster = Cluster(
             config,
             self._simulation_time,
-            inventory,
-            worker_nodes,
+            verified_params.inventory,
+            verified_params.worker_nodes,
             self._CIntendata,
             config["Simulation"]["savings_policy"],
             self.CIThresholdValue,

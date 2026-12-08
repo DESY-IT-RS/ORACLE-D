@@ -38,7 +38,7 @@ def test_minimal_config_passes_and_returns_the_loaded_data(base_config):
     result = verify_config(base_config)
 
     assert result.ok, result.errors
-    assert result.start_time == "2024-01-16 16:00"
+    assert result.start_time == datetime(2024, 1, 16, 16, 0)
     assert sum(result.inventory.values()) == 1
     # 21600 s in 18000 s steps: the last update is at 16:00 + 2 * 5 h = 02:00.
     assert result.carbon_data[0][0] == "2024-01-16T16:00:00"
@@ -59,7 +59,7 @@ def test_clock_time_start_is_resolved_once(base_config):
     result = verify_config(base_config, now=datetime(2024, 1, 16, 16, 7, 42))
 
     assert result.ok, result.errors
-    assert result.start_time == "2024-01-16 16:07"
+    assert result.start_time == datetime(2024, 1, 16, 16, 7)
 
 
 # ---------------------------------------------------------------------------

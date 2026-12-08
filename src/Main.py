@@ -83,12 +83,7 @@ def main(config_path=None, verify_only=False):
     for message in verified.warnings:
         logger.warning(message)
 
-    sim = Simulation(
-        config,
-        verified.inventory,
-        verified.worker_nodes,
-        verified.carbon_data,
-    )
+    sim = Simulation(config, verified)
 
     sim.start()
     # sim2 = Simulation('eveningclock') # Clock down the node at 5pm and up at 9pm
