@@ -209,7 +209,7 @@ def _check_simulation(section, now, result):
             result.succeed(f"Simulation.{key}: {section[key]} s.")
     result.end_time = (
         last_update_time(start, section["simulation_length"], section["timestep"])
-        if section["timestep"] > 0
+        if result.ok
         else start
     )
     # Cluster matches policies by substring, so a typo would silently run as 'none'.

@@ -62,10 +62,6 @@ def main(config_path=None, verify_only=False):
         Verification.report(verified, config_path)
         sys.exit(1)
 
-    # Fix a clock-time start once, so the checked carbon window is the simulated one.
-    if config["Simulation"]["desired_starttime"] is None:
-        config["Simulation"]["desired_starttime"] = verified.start_time
-
     output_cfg = config.setdefault("output", {})
     config["output"]["verbosity"] = Logging.normalize_verbosity(
         output_cfg.get("verbosity")
