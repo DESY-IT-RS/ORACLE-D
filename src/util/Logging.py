@@ -104,6 +104,8 @@ def create_run_directory(config):
     os.makedirs(base_dir, exist_ok=True)
 
     timestamp = f"{datetime.datetime.now():%Y-%m-%d_%H-%M-%S}"
+    # Use a descriptive name for run_label for the kind of jobs you are running.
+    # For example, "RF20PMTest-50000LHCJobs-Base"
     run_label = output_cfg.get("run_label", _default_run_label(config))
     run_dir = os.path.join(base_dir, f"{timestamp}_{_slugify(run_label)}")
 

@@ -126,13 +126,6 @@ class Simulation:
             config["jobs"]["initial_mix"],
             jobs_refill,
         )
-        # self._jobScheduler = JobScheduler(self._simulation_time, self._cluster, {'GridPP':100000}, [[{'GridPP':250}, 3600*10]])
-        self._rundescript = config[
-            "output"
-        ][
-            "run_label"
-        ]  # Add here a description of what kind of jobs you are running. "RF20PMTest-50000LHCJobs-Base" for example
-
         # The parameters are part of the run output, whatever the log verbosity.
         simulation_parameters = self._get_simulation_parameters(datapath, datafile)
         self._datalogger.set_simulation_parameters(simulation_parameters)
