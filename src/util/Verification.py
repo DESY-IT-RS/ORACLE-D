@@ -81,7 +81,10 @@ class VerificationResult:
     # Every outcome as (status, message), in the order the checks ran.
     log: list[tuple[str, str]] = field(default_factory=list)
     # Filled in when the corresponding checks pass.
-    start_time: str | None = None
+    # Initial value provided for static analysis
+    start_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
+    end_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
+    timestep: int = 600  # 10 minutes
     inventory: dict | None = None
     worker_nodes: list | None = None
     carbon_data: list[list[str]] | None = None
@@ -136,7 +139,7 @@ def verify_config(config, now=None):
         return result
     result.succeed("All required config entries are present.")
 
-    window = _check_simulation(config["Simulation"], result, now)
+    _check_simulation(config["Simulation"], now, result)
     _check_jobs(config["jobs"], result)
 
     threshold = config["carbon_intensity"]["high_CI_threshold"]
@@ -152,8 +155,8 @@ def verify_config(config, now=None):
         result.warn(f"Invalid output.verbosity {verbosity!r}, defaulting to 'high'.")
 
     _check_cluster(config["cluster"], config["jobs"], result)
-    if window is not None:
-        _check_carbon_data(config["carbon_intensity"], window, result)
+    if result.start_time is not None and result.end_time is not None:
+        _check_carbon_data(config["carbon_intensity"], result)
 
     return result
 
@@ -179,13 +182,12 @@ def report(result, config_path=None, stream=None, show_passed=False):
     return result.ok
 
 
-def _check_simulation(section, result, now):
+def _check_simulation(section, now, result):
     """Check the Simulation section; return (start, last_update) if the window is valid."""
-    valid = True
     raw_start = section["desired_starttime"]
+    # Default start; same rounding as SimulationTime.set_to_current_time().
+    start = (now or datetime.now()).replace(second=0, microsecond=0)
     if raw_start is None:
-        # Same rounding as SimulationTime.set_to_current_time().
-        start = (now or datetime.now()).replace(second=0, microsecond=0)
         result.succeed(
             f"Simulation.desired_starttime: null, the run starts at the current time "
             f"{start:%Y-%m-%d %H:%M}."
@@ -198,18 +200,27 @@ def _check_simulation(section, result, now):
             result.fail(
                 f"Simulation.desired_starttime {raw_start!r} must be 'YYYY-MM-DD HH:MM' or null."
             )
-            valid = False
-
+    result.start_time = start
     # A timestep of 0 never advances the clock, so the run would never end.
-    for key in ("simulation_length", "timestep"):
-        if not _is_count(section[key], 1):
-            result.fail(
-                f"Simulation.{key} must be a positive integer (seconds), got {section[key]!r}."
-            )
-            valid = False
-        else:
-            result.succeed(f"Simulation.{key}: {section[key]} s.")
-
+    if not _is_count(section["timestep"], 1):
+        result.fail(
+            f"Simulation timestep must be a positive integer (seconds), got {section['timestep']!r}."
+        )
+    else:
+        result.timestep = int(section["timestep"])
+        result.succeed(f"Simulation timestep: {result.timestep} s.")
+    # Simulation length; setting to 1 for static analysis
+    sim_length = 1
+    if not _is_count(section["simulation_length"], 1):
+        result.fail(
+            f"Simulation length must be a positive integer (seconds), got {section['simulation_length']!r}."
+        )
+    else:
+        sim_length = int(section["simulation_length"])
+        result.succeed(f"Simulation length: {sim_length} s.")
+    result.end_time = (
+        last_update_time(start, sim_length, result.timestep) if result.ok else start
+    )
     # Cluster matches policies by substring, so a typo would silently run as 'none'.
     if section["savings_policy"] not in VALID_SAVINGS_POLICIES:
         result.fail(
@@ -218,13 +229,6 @@ def _check_simulation(section, result, now):
         )
     else:
         result.succeed(f"Simulation.savings_policy: {section['savings_policy']!r}.")
-
-    if not valid:
-        return None
-    result.start_time = start.strftime(START_TIME_FORMAT)
-    return start, last_update_time(
-        start, section["simulation_length"], section["timestep"]
-    )
 
 
 def _check_jobs(section, result):
@@ -303,7 +307,7 @@ def _check_cluster(section, jobs, result):
             )
 
 
-def _check_carbon_data(section, window, result):
+def _check_carbon_data(section, result):
     """Load the rows from the start segment to the first row at or after the last update."""
     path = Path(os.path.join(section["folder"], section["filename"]))
     try:
@@ -313,8 +317,7 @@ def _check_carbon_data(section, window, result):
         return
     result.succeed(f"The carbon_intensity file '{path}' was read.")
 
-    start, last_update = window
-    start_segment = SimulationTime.find_hh_segment(start)
+    start_segment = SimulationTime.find_hh_segment(result.start_time)
     rows = []
     bad_lines = []
     rows_end = None  # Timestamp of the last accepted row.
@@ -342,10 +345,10 @@ def _check_carbon_data(section, window, result):
             bad_lines.append(f"{line_number} (missing or invalid intensity)")
         rows.append(fields)
         rows_end = timestamp
-        if timestamp >= last_update:
+        if timestamp >= result.end_time:
             break
 
-    covered = bool(rows) and rows_end >= last_update
+    covered = bool(rows) and rows_end >= result.end_time
     if not rows:
         result.fail(
             f"The carbon_intensity file '{path}' has no row for the start segment "
@@ -359,12 +362,12 @@ def _check_carbon_data(section, window, result):
         if not covered:
             result.fail(
                 f"The carbon_intensity file '{path}' ends at {rows_end:%Y-%m-%d %H:%M}, but "
-                f"the last update of the run is at {last_update:%Y-%m-%d %H:%M}."
+                f"the last update of the run is at {result.end_time:%Y-%m-%d %H:%M}."
             )
         else:
             result.succeed(
                 f"The carbon_intensity file covers the run up to its last update at "
-                f"{last_update:%Y-%m-%d %H:%M}."
+                f"{result.end_time:%Y-%m-%d %H:%M}."
             )
     if bad_lines:
         more = f" and {len(bad_lines) - 5} more" if len(bad_lines) > 5 else ""

@@ -14,27 +14,13 @@ logger = Logging.get_logger()
 
 
 class SimulationTime:
-    def __init__(self, config_or_time, time=None):
-        self._time = None
-        self._start_time = None
-        self._timestep_seconds = 600
-
-        # Backward compatible signatures:
-        # - SimulationTime(config, time)
-        # - SimulationTime(time_string)
-        if not isinstance(config_or_time, dict):
-            time = config_or_time if time is None else time
-
-        if time is None:
-            self.set_to_current_time()
-        else:
-            self.set_to_time(datetime.strptime(time, "%Y-%m-%d %H:%M"))
-
-        self._start_time = self._time
+    def __init__(self, time, timestep):
+        self._time = time
+        self._start_time = time
+        self._timestep_seconds = timestep
 
         self._origin = datetime.now()
-
-        logger.debug("Set origin: %s", self._origin)
+        logger.debug(f"Reference origin time: {self._origin}")
 
     def set_to_current_time(self):
         stringtime = datetime.now().strftime("%Y-%m-%d %H:%M")

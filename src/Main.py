@@ -62,10 +62,6 @@ def main(config_path=None, verify_only=False):
         Verification.report(verified, config_path)
         sys.exit(1)
 
-    # Fix a clock-time start once, so the checked carbon window is the simulated one.
-    if config["Simulation"]["desired_starttime"] is None:
-        config["Simulation"]["desired_starttime"] = verified.start_time
-
     output_cfg = config.setdefault("output", {})
     config["output"]["verbosity"] = Logging.normalize_verbosity(
         output_cfg.get("verbosity")
@@ -83,12 +79,7 @@ def main(config_path=None, verify_only=False):
     for message in verified.warnings:
         logger.warning(message)
 
-    sim = Simulation(
-        config,
-        verified.inventory,
-        verified.worker_nodes,
-        verified.carbon_data,
-    )
+    sim = Simulation(config, verified)
 
     sim.start()
     # sim2 = Simulation('eveningclock') # Clock down the node at 5pm and up at 9pm

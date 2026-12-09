@@ -29,7 +29,7 @@ def test_all_config_errors_are_reported_in_one_run(run_simulation, base_config):
 
     assert run.result.returncode == 1
     assert "Simulation.savings_policy" in run.result.stderr
-    assert "Simulation.timestep" in run.result.stderr
+    assert "Simulation timestep" in run.result.stderr
     assert "no worker nodes" in run.result.stderr
     assert "Found 3 error(s)" in run.result.stderr
     assert run.run_dirs == []
@@ -58,7 +58,7 @@ def test_verify_only_checks_without_running(tmp_path, minimal_config):
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "  OK: Simulation.timestep: 18000 s." in result.stdout
+    assert "  OK: Simulation timestep: 18000 s." in result.stdout
     assert "  OK: The carbon_intensity file covers the run" in result.stdout
     assert "ERROR" not in result.stdout
     assert result.stdout.rstrip().endswith("passed.")

@@ -16,35 +16,35 @@ from datalogger.DataLogger import DataLogger
 from jobs.JobScheduler import JobScheduler
 from simulation.Time import SimulationTime
 from util import Logging
+from util.Verification import VerificationResult
 
 logger = Logging.get_logger()
 
 
 class Simulation:
-    def __init__(self, config, inventory, worker_nodes, carbon_intensity_data):
+    def __init__(self, config, verified_params: VerificationResult):
 
         self.desiredStartTime = config[
             "Simulation"
         ][
             "desired_starttime"
         ]  # STEVE '2018-01-01 00:30' : Starts at the simulation at a set time can be set to any time you wish in the format '2024-01-12 15:00'
+        # Simulation time step in seconds. #Steve was using 200
         self._simulation_time = SimulationTime(
-            config, self.desiredStartTime
+            verified_params.start_time, verified_params.timestep
         )  # If you want this to be set to the current time, set desiredStartTime to None
-        self._simulation_length = config[
-            "Simulation"
-        ][
-            "simulation_length"
-        ]  # Desired maximum length of the simulation in seconds. (For one year 365*24*3600)
-        self._simulation_time._timestep_seconds = config["Simulation"][
-            "timestep"
-        ]  # Simulation time step in seconds. #Steve was using 200
+        self._simulation_length = timedelta(0)
+        if verified_params.end_time is not None:
+            self._simulation_length = (
+                verified_params.end_time - verified_params.start_time
+            )
+        # Desired maximum length of the simulation in seconds. (For one year 365*24*3600)
         # Finds the half-hour time segment to which the start of the simulation belongs and the one after the end time.
         self._simulation_starting_segment = self._simulation_time.find_hh_segment(
-            self._simulation_time._time
+            verified_params.start_time
         )
         self._simulation_maxfinal_segment = self._simulation_time.find_hh_segment(
-            self._simulation_time._time + timedelta(seconds=self._simulation_length),
+            verified_params.end_time,
             "next",
         )
 
@@ -61,7 +61,7 @@ class Simulation:
         self.datafinal_str = datetime.strftime(
             self._simulation_maxfinal_segment, "%Y-%m-%dT%H:%M:%S"
         )
-        self._CIntendata = carbon_intensity_data
+        self._CIntendata = verified_params.carbon_data
 
         self.CIThresholdValue = config[
             "carbon_intensity"
@@ -84,8 +84,8 @@ class Simulation:
         self._cluster = Cluster(
             config,
             self._simulation_time,
-            inventory,
-            worker_nodes,
+            verified_params.inventory,
+            verified_params.worker_nodes,
             self._CIntendata,
             config["Simulation"]["savings_policy"],
             self.CIThresholdValue,
@@ -170,10 +170,9 @@ class Simulation:
         return {
             "start_time": str(self._simulation_time.get_start_datetime()),
             "max_end_time": str(
-                self._simulation_time.get_start_datetime()
-                + timedelta(seconds=self._simulation_length)
+                self._simulation_time.get_start_datetime() + self._simulation_length
             ),
-            "simulation_length_seconds": self._simulation_length,
+            "simulation_length_seconds": int(self._simulation_length.total_seconds()),
             "timestep_seconds": self._simulation_time.get_timestep(),
             "savings_policy": self._cluster._energy_saving_try,
             "carbon_intensity": {
@@ -273,13 +272,13 @@ class Simulation:
                 sys.exit()
 
             # Second end condition: simulation_length seconds of simulation time have passed.
-            if simtottime.total_seconds() >= self._simulation_length:
+            if simtottime >= self._simulation_length:
                 realtottime = (
                     datetime.now() - self._simulation_time.get_origin_datetime()
                 )  # Real Time
                 logger.info(
                     "Reached the simulation length of %s s; ending the simulation at %s.",
-                    self._simulation_length,
+                    int(self._simulation_length.total_seconds()),
                     self._simulation_time.get_current_datetime(),
                 )
                 self._datalogger.print_summary(
