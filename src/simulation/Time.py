@@ -22,16 +22,6 @@ class SimulationTime:
         self._origin = datetime.now()
         logger.debug(f"Reference origin time: {self._origin}")
 
-    def set_to_current_time(self):
-        stringtime = datetime.now().strftime("%Y-%m-%d %H:%M")
-        self.set_to_time(
-            datetime.strptime(stringtime, "%Y-%m-%d %H:%M")
-        )  # Since you can't seem to directly format a datetime
-
-    def set_to_time(self, time):
-        self._time = time
-        logger.debug("Set to time: %s", self._time)
-
     @staticmethod
     def find_hh_segment(dt, instruction="current"):
         nudge = (
@@ -48,7 +38,6 @@ class SimulationTime:
 
     def advance(self):
         self._time += timedelta(seconds=self._timestep_seconds)
-        logger.debug("Current time: %s", self._time)
 
     def get_start_datetime(self):  # Get the start datetime input into the simulation
         return self._start_time
@@ -58,6 +47,9 @@ class SimulationTime:
 
     def get_current_datetime(self):
         return self._time
+
+    def get_current_str(self):
+        return self._time.strftime("%Y-%m-%d %H:%M")
 
     def get_timestep(self):
         return self._timestep_seconds

@@ -15,8 +15,8 @@ def test_uncovered_carbon_window_aborts_before_creating_a_run_directory(
     run = run_simulation(base_config, "ci_uncovered")
 
     assert run.result.returncode == 1, run.result.stdout + run.result.stderr
-    assert "no row for the start segment" in run.result.stderr
-    assert "the simulation was not started" in run.result.stderr
+    assert "no row for the start segment" in run.result.stdout
+    assert "Verification failed! Exiting." in run.result.stdout
     assert run.run_dirs == []
 
 
@@ -24,14 +24,15 @@ def test_all_config_errors_are_reported_in_one_run(run_simulation, base_config):
     base_config["Simulation"]["savings_policy"] = "sometimes"
     base_config["Simulation"]["timestep"] = 0
     base_config["cluster"]["cluster_name"] = "NOPE"
+    base_config["output"]["verbosity"] = "medium"
 
     run = run_simulation(base_config, "many_errors")
 
     assert run.result.returncode == 1
-    assert "Simulation.savings_policy" in run.result.stderr
-    assert "Simulation timestep" in run.result.stderr
-    assert "no worker nodes" in run.result.stderr
-    assert "Found 3 error(s)" in run.result.stderr
+    assert "Simulation.savings_policy" in run.result.stdout
+    assert "Simulation timestep" in run.result.stdout
+    assert "no worker nodes" in run.result.stdout
+    assert "3 errors" in run.result.stdout
     assert run.run_dirs == []
 
 
@@ -58,21 +59,17 @@ def test_verify_only_checks_without_running(tmp_path, minimal_config):
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "  OK: Simulation timestep: 18000 s." in result.stdout
-    assert "  OK: The carbon_intensity file covers the run" in result.stdout
-    assert "ERROR" not in result.stdout
-    assert result.stdout.rstrip().endswith("passed.")
+    assert "0 errors | 0 warnings | 14 passed." in result.stdout
     assert not minimal_config.run_base_dir.exists()
 
 
-def test_verification_warnings_are_written_to_the_run_log(run_simulation, base_config):
+def test_invalid_verbosity_warning(run_simulation, base_config):
     base_config["output"]["verbosity"] = "loud"
 
     run = run_simulation(base_config, "warning_logged")
 
     assert run.result.returncode == 0, run.result.stdout + run.result.stderr
-    log = (run.run_dir / "simulation.log").read_text()
-    assert "Invalid output.verbosity 'loud'" in log
+    assert "Invalid verbosity: loud" in run.result.stdout
 
 
 def test_highforecast_reads_the_next_forecast_up_to_the_last_carbon_row(
@@ -97,4 +94,4 @@ def test_highforecast_reads_the_next_forecast_up_to_the_last_carbon_row(
     run = run_simulation(base_config, "highforecast_past_edge")
 
     assert run.result.returncode == 1
-    assert "last update of the run is at 2024-01-16 20:00" in run.result.stderr
+    assert "last update of the run is at 2024-01-16 20:00" in run.result.stdout

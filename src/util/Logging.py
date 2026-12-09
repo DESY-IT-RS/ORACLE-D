@@ -12,19 +12,17 @@ import os
 import re
 import sys
 
-# Levels between INFO and DEBUG, so the detail of a run is set by one logger level:
+# Verbosity levels
 #   low     run lifecycle: parameters, start, end condition, summary (a few per run)
 #   medium  events in simulation time: new day, savings-policy switches, job refills
-#   high    every job start and finish
-#   debug   per-timestep internals
-VERBOSITY_LEVELS = {
-    "low": logging.INFO,
-    "medium": logging.INFO,
-    "high": logging.DEBUG,
-    "debug": logging.DEBUG,
-}
-VALID_VERBOSITY_LEVELS = tuple(VERBOSITY_LEVELS)
+#   high    per-timestep internals, (log_file:) every job start and finish
+VALID_VERBOSITY_LEVELS = ("low", "medium", "high")
 # TODO: The terminal never shows per-job lines; they go to simulation.log only.
+
+_root_logger = logging.getLogger("CLUSTERSIM")
+_sim_logger = logging.getLogger("CLUSTERSIM.Sim")
+_job_logger = logging.getLogger("CLUSTERSIM.Job")
+_verify_logger = logging.getLogger("CLUSTERSIM.Verify")
 
 
 def __get_fn_log(log_dir=None):
@@ -39,33 +37,65 @@ def __get_fn_log(log_dir=None):
 
 
 def get_logger():
-    return logging.getLogger("CLUSTERSIM")
+    """This logger is used for general application-level events."""
+    return _root_logger
 
 
-def log_level(output_config):
-    """Logger level for the output section: the verbosity, or DEBUG if debug is set."""
-    if output_config.get("debug", False):
-        return logging.DEBUG
-    return VERBOSITY_LEVELS[normalize_verbosity(output_config.get("verbosity"))]
+def get_sim_logger():
+    """This logger is used for events during simulation."""
+    return _sim_logger
 
 
-def configure_logger(logger, level=logging.INFO, log_dir=None):
-    """Log to simulation.log at `level` and to the terminal at `level`, but never finer than EVENT."""
-    logger.setLevel(level)
+def get_job_logger():
+    """This logger is used for job-specific tracking and output."""
+    return _job_logger
 
-    # Avoid duplicate lines if configure_logger() is called more than once.
-    logger.handlers = []
-    file_handler = logging.FileHandler(__get_fn_log(log_dir))
-    file_handler.setFormatter(
-        logging.Formatter(
-            "%(asctime)s  %(levelname)s  [%(filename)s:%(funcName)s]  %(message)s"
-        )
+
+def get_verify_logger():
+    """This logger is used from application start up until verification."""
+    return _verify_logger
+
+
+def setup_initial_logging():
+    formatter = logging.Formatter(
+        "%(asctime)s  %(levelname)s  [%(filename)s:%(funcName)s]  %(message)s"
     )
-    logger.addHandler(file_handler)
+    # Clear any existing handlers
+    for handler in _verify_logger.handlers[:]:
+        handler.close()
+        _verify_logger.removeHandler(handler)
+    # Initial stream handler
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.setFormatter(formatter)
+    _verify_logger.addHandler(stream_handler)
+    _verify_logger.setLevel(logging.INFO)
+    _verify_logger.propagate = False
 
-    console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setFormatter(logging.Formatter("%(message)s"))
-    logger.addHandler(console_handler)
+
+def configure_logger(log_dir=None):
+    formatter = logging.Formatter(
+        "%(asctime)s  %(levelname)s  [%(filename)s:%(funcName)s]  %(message)s"
+    )
+    # Clear any existing handlers
+    for logger in [_root_logger, _sim_logger, _job_logger, _verify_logger]:
+        for handler in logger.handlers[:]:
+            handler.close()
+            logger.removeHandler(handler)
+    # Handlers
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.setFormatter(formatter)
+    file_handler = logging.FileHandler(__get_fn_log(log_dir))
+    file_handler.setFormatter(formatter)
+    # RootLogger: File + Stream
+    _root_logger.addHandler(stream_handler)
+    _root_logger.addHandler(file_handler)
+    # SimLogger: propagates to RootLogger
+    # JobLogger: File Only, No propagation
+    _job_logger.propagate = False
+    _job_logger.addHandler(file_handler)
+    # VerifyLogger: Stream only, No propagation
+    _verify_logger.propagate = False
+    _verify_logger.addHandler(stream_handler)
 
 
 def create_run_directory(config):
@@ -74,6 +104,8 @@ def create_run_directory(config):
     os.makedirs(base_dir, exist_ok=True)
 
     timestamp = f"{datetime.datetime.now():%Y-%m-%d_%H-%M-%S}"
+    # Use a descriptive name for run_label for the kind of jobs you are running.
+    # For example, "RF20PMTest-50000LHCJobs-Base"
     run_label = output_cfg.get("run_label", _default_run_label(config))
     run_dir = os.path.join(base_dir, f"{timestamp}_{_slugify(run_label)}")
 
@@ -88,7 +120,7 @@ def create_run_directory(config):
     return unique_run_dir
 
 
-def normalize_verbosity(raw_verbosity, default="high"):
+def normalize_verbosity(raw_verbosity, default="medium"):
     verbosity = str(raw_verbosity) if raw_verbosity is not None else default
     if verbosity not in VALID_VERBOSITY_LEVELS:
         return default
@@ -105,3 +137,33 @@ def _default_run_label(config):
 def _slugify(value):
     slug = re.sub(r"[^A-Za-z0-9]+", "_", str(value)).strip("_")
     return slug.lower() or "simulation"
+
+
+def set_logging_levels(verbosity_raw: str):
+    if verbosity_raw == "low":
+        _root_logger.setLevel(logging.INFO)
+        _sim_logger.setLevel(logging.WARNING)
+        _job_logger.setLevel(logging.WARNING)
+        _verify_logger.setLevel(logging.ERROR)
+        return True
+    elif verbosity_raw == "medium":
+        _root_logger.setLevel(logging.INFO)
+        _sim_logger.setLevel(logging.INFO)
+        _job_logger.setLevel(logging.INFO)
+        _verify_logger.setLevel(logging.INFO)
+        return True
+    elif verbosity_raw == "high":
+        _root_logger.setLevel(logging.DEBUG)
+        _sim_logger.setLevel(logging.DEBUG)
+        _job_logger.setLevel(logging.DEBUG)
+        _verify_logger.setLevel(logging.DEBUG)
+        return True
+    else:
+        _root_logger.setLevel(logging.INFO)
+        _sim_logger.setLevel(logging.INFO)
+        _job_logger.setLevel(logging.INFO)
+        _verify_logger.setLevel(logging.INFO)
+        _verify_logger.warning(
+            f"Invalid verbosity: {verbosity_raw}; using default: medium"
+        )
+        return False

@@ -14,13 +14,13 @@ from cluster.WorkerNode import *
 from jobs.Jobs import Job
 from util import Logging
 
-logger = Logging.get_logger()
+root_logger = Logging.get_logger()
+sim_logger = Logging.get_sim_logger()
 
 
 class Cluster:
     def __init__(
         self,
-        config: dict,
         simulation_time: "SimulationTime",
         worker_node_inventory: dict[str, int],
         worker_nodes: list[WorkerNode],
@@ -32,8 +32,6 @@ class Cluster:
 
         Parameters
         ----------
-        config : dict
-            The configuration of the cluster.
         simulation_time : SimulationTime
             The global simulation time.
         worker_node_inventory : dict[WorkerNode,int]
@@ -53,6 +51,9 @@ class Cluster:
         self._worker_nodes = worker_nodes
         for worker_node in self._worker_nodes:
             worker_node.simulation_time = simulation_time
+        root_logger.info(
+            f"Instantiated cluster with {self.get_number_of_nodes()} worker nodes and {self.get_number_of_cores()} cores"
+        )
         self._queued_jobs = deque[Job]()
         self._timestep_power_dissipated = 0
         self._timestep_carbon_consumed = 0
@@ -64,10 +65,11 @@ class Cluster:
         self._energy_and_carbon_consumed_handler = None
         self._peaktime_energy_and_carbon_consumed_handler = None
         self._occupancy_handler = None
+        self._daily_power = 0
 
         self._carbondata = carbon_intensity_data
         self._energy_saving_try = es_gimmick
-        self._cditerant = 0  # Create an iterant that marks place in the carbon data list w.r.t simulation time to be incrimented w.r.t the timestep of the simulation.
+        self._cditerant = 0  # Create an iterant that marks place in the carbon data list w.r.t simulation time to be incremented w.r.t the timestep of the simulation.
         self._CIThresholdValue = carbon_intensity_threshold
         self._in_clkdown = (
             False  # Flags to make decisions based on the status of the cluster.
@@ -76,12 +78,6 @@ class Cluster:
         self._anticipate_clockup = False
 
         self._mission_accomplished = False  # State of completion for the simulation.
-
-        logger.info(
-            "Created cluster with %d worker nodes and %d cores",
-            self.get_number_of_nodes(),
-            self.get_number_of_cores(),
-        )
 
     def set_datalogger_handlers(
         self,
@@ -140,14 +136,19 @@ class Cluster:
 
         day = self._simulation_time.get_current_datetime().date()
         if day != self._last_day:
+            sim_logger.debug(f"Daily power dissipated: {self._daily_power} kWh")
+            self._daily_power = 0
             self._days += 1
-            logger.debug("Simulation day %d: %s", self._days, day)
+            sim_logger.info(
+                f"{day}: Simulation Day {self._days!s}, {len(self._queued_jobs)} jobs in queue"
+            )
             self._last_day = day
 
         for worker_node in self._worker_nodes:
             worker_node.update()
 
         ### Queues ###
+        count_scheduled = 0
         # Try to start the next queued job
         next_job = self._queued_jobs.popleft() if self._queued_jobs else None
         # Try to fill nodes in order
@@ -155,9 +156,14 @@ class Cluster:
             while next_job is not None and worker_node.can_schedule_job(next_job):
                 worker_node.start_job(next_job)
                 next_job = self._queued_jobs.popleft() if self._queued_jobs else None
+                count_scheduled += 1
         # If we failed to allocate the next queued job to a node
         if next_job is not None:
             self._queued_jobs.appendleft(next_job)
+        if count_scheduled > 0:
+            sim_logger.debug(
+                f"{self._simulation_time.get_current_str()}: Scheduled {count_scheduled} jobs"
+            )
 
         # ---------------------------------
         #    Termination Check
@@ -189,13 +195,13 @@ class Cluster:
             nine_pm = now.replace(hour=21, minute=0, second=0, microsecond=0)
             steps = 2 if self._energy_saving_try == "cdcd1721" else 1
             if previous_update < five_pm <= now:
-                logger.debug(f"It's 5pm: clock down {steps}x!")
+                sim_logger.info(f"It's 5:00pm: clock down {steps}x!")
                 for _ in range(steps):
                     for worker_node in self._worker_nodes:
                         worker_node.clock_down()
 
             if previous_update < nine_pm <= now:
-                logger.debug(f"It's 9pm: clock up {steps}x!")
+                sim_logger.info(f"It's 9:00pm: clock up {steps}x!")
                 for _ in range(steps):
                     for worker_node in self._worker_nodes:
                         worker_node.clock_up()
@@ -205,12 +211,14 @@ class Cluster:
             half_past_eleven = now.replace(hour=11, minute=30, second=0, microsecond=0)
             half_past_three = now.replace(hour=15, minute=30, second=0, microsecond=0)
             if previous_update < half_past_eleven <= now:
-                logger.debug("It's 11:30am time to clock the nodes all the way down!")
+                sim_logger.info(
+                    "It's 11:30am time to clock the nodes all the way down!"
+                )
                 for worker_node in self._worker_nodes:
                     worker_node.clock_minimum()
 
             if previous_update < half_past_three <= now:
-                logger.debug("It's 15:30pm time to clock the nodes all the way up!")
+                sim_logger.info("It's 3:30pm time to clock the nodes all the way up!")
                 for worker_node in self._worker_nodes:
                     worker_node.clock_maximum()
 
@@ -238,7 +246,7 @@ class Cluster:
                 and float(self._carbondata[next_segment][1])
                 > self._CIThresholdValue + 5
             ):
-                logger.debug(
+                sim_logger.info(
                     "%s: forecast %s gCO2e/kWh for the next segment is above the threshold, "
                     "clocking down at the next timestep",
                     now,
@@ -251,7 +259,7 @@ class Cluster:
                 and float(self._carbondata[next_segment][1])
                 < self._CIThresholdValue - 5
             ):
-                logger.debug(
+                sim_logger.info(
                     "%s: forecast %s gCO2e/kWh for the next segment is below the threshold, "
                     "clocking up at the next timestep",
                     now,
@@ -298,7 +306,7 @@ class Cluster:
                 self._timestep_power_dissipated, self._timestep_carbon_consumed
             )
 
-        # print(self._timestep_power_dissipated) #For debugging
+        self._daily_power += self._timestep_power_dissipated
         self._timestep_power_dissipated = 0  # Reset the accumulator every time-step
 
     @property

@@ -1,9 +1,8 @@
-import io
 from datetime import datetime, timedelta
 
 import pytest
 
-from util.Verification import report, verify_config
+from util.Verification import verify_config
 
 CARBON_HEADER = "datetime,forecast[gCO2e/kWh],actual[gCO2e/kWh],fracc,index,dataedit"
 
@@ -100,15 +99,6 @@ def test_regular_incoming_jobs_need_a_positive_incoming_timestep(base_config):
     _assert_error(verify_config(base_config), "jobs.incoming_timestep")
 
 
-def test_invalid_verbosity_only_warns(base_config):
-    base_config["output"]["verbosity"] = "loud"
-
-    result = verify_config(base_config)
-
-    assert result.ok, result.errors
-    assert any("'loud'" in warning for warning in result.warnings)
-
-
 def test_all_problems_are_reported_together(base_config):
     base_config["Simulation"]["savings_policy"] = "sometimes"
     base_config["carbon_intensity"]["filename"] = "missing.csv"
@@ -119,7 +109,7 @@ def test_all_problems_are_reported_together(base_config):
     assert len(result.errors) == 3
     _assert_error(result, "savings_policy")
     _assert_error(result, "carbon_intensity file cannot be read")
-    _assert_error(result, "no worker nodes", "'NOPE'")
+    _assert_error(result, "The cluster NOPE has no worker nodes")
 
 
 # ---------------------------------------------------------------------------
@@ -219,10 +209,33 @@ def test_bad_rows_outside_the_window_are_ignored(base_config, tmp_path):
 def test_every_check_of_a_valid_config_reports_a_success(base_config):
     result = verify_config(base_config)
 
-    assert [status for status, _ in result.log] == ["OK"] * len(result.log)
-    assert len(result.passed) == 15
-    assert any("covers the run up to its last update" in m for m in result.passed)
-    assert any("Jobs of VO 'GridPP'" in m for m in result.passed)
+    assert len(result.passed) == 14
+    assert "All required config entries are present." == result.passed[0]
+    assert "Simulation start:\t2024-01-16 16:00" == result.passed[1]
+    assert "Simulation timestep: 18000 s." == result.passed[2]
+    assert "Simulation length: 21600 s." == result.passed[3]
+    assert "Simulation end:\t\t2024-01-17 02:00" == result.passed[4]
+    assert "Simulation.savings_policy: 'none'." == result.passed[5]
+    assert "initial_mix: {'GridPP': 1}." == result.passed[6]
+    assert "regular_incoming_mix: none." == result.passed[7]
+    assert "Cluster 'TEST' has 1 worker node(s) of 1 type(s)." == result.passed[8]
+    assert (
+        "Jobs of VO 'GridPP' (up to 1 core(s) and 2 GB) fit on 1 of 1 worker node(s)."
+        == result.passed[9]
+    )
+    assert (
+        "The carbon_intensity file has a row for the start segment 2024-01-16 16:00."
+        == result.passed[10]
+    )
+    assert (
+        "The carbon_intensity file covers the run up to its last update at 2024-01-17 02:00."
+        == result.passed[11]
+    )
+    assert (
+        "All 21 carbon_intensity rows inside the simulation window are valid."
+        == result.passed[12]
+    )
+    assert "carbon_intensity.high_CI_threshold: 400 gCO2e/kWh." == result.passed[13]
 
 
 def test_failed_check_replaces_its_success(base_config):
@@ -230,24 +243,10 @@ def test_failed_check_replaces_its_success(base_config):
 
     result = verify_config(base_config)
 
+    assert 13 == len(result.passed)
+    assert 1 == len(result.errors)
     assert not any("savings_policy" in m for m in result.passed)
-    assert [status for status, m in result.log if "savings_policy" in m] == ["ERROR"]
-
-
-def test_report_lists_successes_only_when_asked(base_config):
-    base_config["Simulation"]["savings_policy"] = "sometimes"
-    result = verify_config(base_config)
-
-    quiet, verbose = io.StringIO(), io.StringIO()
-    report(result, stream=quiet)
-    report(result, stream=verbose, show_passed=True)
-
-    assert "OK:" not in quiet.getvalue()
-    lines = verbose.getvalue().splitlines()
-    # Outcomes keep the order of the checks: the policy error sits between the timestep and job lines.
-    timestep, policy, jobs = (
-        next(i for i, line in enumerate(lines) if text in line)
-        for text in ("Simulation timestep", "savings_policy", "jobs.initial_mix")
+    assert (
+        "Simulation.savings_policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast."
+        == result.errors[0]
     )
-    assert timestep < policy < jobs
-    assert lines[policy].startswith("  ERROR:")

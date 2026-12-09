@@ -2,6 +2,7 @@ import pytest
 
 from cluster.ClusterLoader import load_cluster_inventory
 from cluster.WorkerNode import WorkerNode
+from util.Verification import VerificationResult
 
 FREQUENCY_HEADER = "hostname,type,subtype,latest measurement,frequency_power_hepscore\n"
 INVENTORY_HEADER = (
@@ -13,21 +14,23 @@ INVENTORY_HEADER = (
 
 
 def test_load_cluster_inventory_from_minimal_csvs(fixture_paths):
-    inventory, worker_nodes = load_cluster_inventory(
+    result = VerificationResult()
+    load_cluster_inventory(
         fixture_paths.inventory_csv,
         fixture_paths.frequency_csv,
+        result,
         cluster_name="TEST",
         strict=True,
     )
 
-    assert len(inventory) == 1
+    assert len(result.inventory) == 1
 
-    node_type, quantity = next(iter(inventory.items()))
+    node_type, quantity = next(iter(result.inventory.items()))
     assert node_type == "TESTNODE_0"
     assert quantity == 1
 
-    assert len(worker_nodes) == 1
-    worker_node = worker_nodes[0]
+    assert len(result.worker_nodes) == 1
+    worker_node = result.worker_nodes[0]
 
     assert isinstance(worker_node, WorkerNode)
     assert worker_node.hostname == "TESTNODE_0-001"
@@ -39,15 +42,17 @@ def test_load_cluster_inventory_from_minimal_csvs(fixture_paths):
 
 
 def test_load_cluster_inventory_respects_cluster_filter(fixture_paths):
-    inventory, worker_nodes = load_cluster_inventory(
+    result = VerificationResult()
+    load_cluster_inventory(
         fixture_paths.inventory_csv,
         fixture_paths.frequency_csv,
+        result,
         cluster_name="OTHER",
         strict=True,
     )
 
-    assert inventory == {}
-    assert worker_nodes == []
+    assert result.inventory == {}
+    assert result.worker_nodes == []
 
 
 def test_load_cluster_inventory_strict_raises_on_malformed_frequency_entry(
@@ -60,7 +65,11 @@ def test_load_cluster_inventory_strict_raises_on_malformed_frequency_entry(
 
     with pytest.raises(ValueError):
         load_cluster_inventory(
-            fixture_paths.inventory_csv, frequency_csv, cluster_name="TEST", strict=True
+            fixture_paths.inventory_csv,
+            frequency_csv,
+            VerificationResult(),
+            cluster_name="TEST",
+            strict=True,
         )
 
 
@@ -73,13 +82,18 @@ def test_load_cluster_inventory_lenient_skips_malformed_frequency_entry(
         + "test-node,TESTNODE,0,2024-01-01T00:00:00,3000_200,3000_200_1939.60\n"
     )
 
-    inventory, worker_nodes = load_cluster_inventory(
-        fixture_paths.inventory_csv, frequency_csv, cluster_name="TEST", strict=False
+    result = VerificationResult()
+    load_cluster_inventory(
+        fixture_paths.inventory_csv,
+        frequency_csv,
+        result,
+        cluster_name="TEST",
+        strict=False,
     )
 
-    assert len(inventory) == 1
+    assert len(result.inventory) == 1
 
-    worker_node = worker_nodes[0]
+    worker_node = result.worker_nodes[0]
 
     assert worker_node.frequencies_available == [3.0]
     assert worker_node.HEPScore_vs_frequency == [1939.60]
@@ -96,7 +110,11 @@ def test_load_cluster_inventory_strict_raises_on_missing_frequency_data(
 
     with pytest.raises(KeyError):
         load_cluster_inventory(
-            fixture_paths.inventory_csv, frequency_csv, cluster_name="TEST", strict=True
+            fixture_paths.inventory_csv,
+            frequency_csv,
+            VerificationResult(),
+            cluster_name="TEST",
+            strict=True,
         )
 
 
@@ -109,12 +127,17 @@ def test_load_cluster_inventory_lenient_skips_node_without_frequency_data(
         + "other-node,OTHERNODE,0,2024-01-01T00:00:00,3000_200_1939.60\n"
     )
 
-    inventory, worker_nodes = load_cluster_inventory(
-        fixture_paths.inventory_csv, frequency_csv, cluster_name="TEST", strict=False
+    result = VerificationResult()
+    load_cluster_inventory(
+        fixture_paths.inventory_csv,
+        frequency_csv,
+        result,
+        cluster_name="TEST",
+        strict=False,
     )
 
-    assert inventory == {}
-    assert worker_nodes == []
+    assert result.inventory == {}
+    assert result.worker_nodes == []
 
 
 def test_load_cluster_inventory_strict_raises_on_invalid_numeric_inventory_value(
@@ -129,7 +152,11 @@ def test_load_cluster_inventory_strict_raises_on_invalid_numeric_inventory_value
 
     with pytest.raises(ValueError):
         load_cluster_inventory(
-            inventory_csv, fixture_paths.frequency_csv, cluster_name="TEST", strict=True
+            inventory_csv,
+            fixture_paths.frequency_csv,
+            VerificationResult(),
+            cluster_name="TEST",
+            strict=True,
         )
 
 
@@ -143,9 +170,14 @@ def test_load_cluster_inventory_lenient_skips_invalid_numeric_inventory_value(
         "1939.60,2024,TEST,1,2,8,50,200\n"
     )
 
-    inventory, worker_nodes = load_cluster_inventory(
-        inventory_csv, fixture_paths.frequency_csv, cluster_name="TEST", strict=False
+    result = VerificationResult()
+    load_cluster_inventory(
+        inventory_csv,
+        fixture_paths.frequency_csv,
+        result,
+        cluster_name="TEST",
+        strict=False,
     )
 
-    assert inventory == {}
-    assert worker_nodes == []
+    assert result.inventory == {}
+    assert result.worker_nodes == []

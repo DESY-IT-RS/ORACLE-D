@@ -20,12 +20,12 @@ from __future__ import annotations
 import csv
 import math
 import os
-import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from cluster.ClusterLoader import load_cluster_inventory
+from cluster.WorkerNode import WorkerNode
 from jobs.Jobs import Job
 from jobs.VOJobFactory import (
     ATLASJobFactory,
@@ -36,6 +36,8 @@ from jobs.VOJobFactory import (
 from simulation.Time import SimulationTime
 from util import Logging
 
+logger = Logging.get_logger()
+verify_logger = Logging.get_verify_logger()
 START_TIME_FORMAT = "%Y-%m-%d %H:%M"
 CARBON_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S"
 # Rows are half-hourly segments; finer data (e.g. 15 min) is fine, coarser data is not.
@@ -78,15 +80,13 @@ class VerificationResult:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     passed: list[str] = field(default_factory=list)
-    # Every outcome as (status, message), in the order the checks ran.
-    log: list[tuple[str, str]] = field(default_factory=list)
     # Filled in when the corresponding checks pass.
     # Initial value provided for static analysis
     start_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
     end_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
     timestep: int = 600  # 10 minutes
-    inventory: dict | None = None
-    worker_nodes: list | None = None
+    inventory: dict[str, int] = field(default_factory=dict)
+    worker_nodes: list[WorkerNode] = field(default_factory=list)
     carbon_data: list[list[str]] | None = None
 
     @property
@@ -94,16 +94,16 @@ class VerificationResult:
         return not self.errors
 
     def fail(self, message):
+        verify_logger.error(f"FAILED:\t {message}")
         self.errors.append(message)
-        self.log.append(("ERROR", message))
 
     def warn(self, message):
+        verify_logger.warning(f"WARNING:\t {message}")
         self.warnings.append(message)
-        self.log.append(("WARNING", message))
 
     def succeed(self, message):
+        verify_logger.debug(f"OK:\t {message}")
         self.passed.append(message)
-        self.log.append(("OK", message))
 
 
 def _is_count(value, minimum):
@@ -118,7 +118,9 @@ def _parse_float(raw):
     return value if math.isfinite(value) else None
 
 
-def last_update_time(start, simulation_length, timestep):
+def last_update_time(
+    start: datetime, simulation_length: int, timestep: int
+) -> datetime:
     """Time of the last Cluster.update(): the loop stops after the first update at or past the end."""
     steps = math.ceil(simulation_length / timestep)
     return start + timedelta(seconds=steps * timestep)
@@ -141,6 +143,9 @@ def verify_config(config, now=None):
 
     _check_simulation(config["Simulation"], now, result)
     _check_jobs(config["jobs"], result)
+    _check_cluster(config["cluster"], config["jobs"], result)
+    if result.start_time is not None and result.end_time is not None:
+        _check_carbon_data(config["carbon_intensity"], result)
 
     threshold = config["carbon_intensity"]["high_CI_threshold"]
     if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
@@ -150,57 +155,48 @@ def verify_config(config, now=None):
     else:
         result.succeed(f"carbon_intensity.high_CI_threshold: {threshold} gCO2e/kWh.")
 
-    verbosity = config.get("output", {}).get("verbosity")
-    if Logging.normalize_verbosity(verbosity) != verbosity:
-        result.warn(f"Invalid output.verbosity {verbosity!r}, defaulting to 'high'.")
-
-    _check_cluster(config["cluster"], config["jobs"], result)
-    if result.start_time is not None and result.end_time is not None:
-        _check_carbon_data(config["carbon_intensity"], result)
-
     return result
 
 
-def report(result, config_path=None, stream=None, show_passed=False):
-    """Print the outcomes (successes only with show_passed); return True if the run may start."""
-    stream = stream if stream is not None else sys.stderr
-    entries = [
-        (status, message)
-        for status, message in result.log
-        if show_passed or status != "OK"
-    ]
-    if entries:
-        where = f" for {config_path}" if config_path is not None else ""
-        print(f"Configuration check{where}:", file=stream)
-    for status, message in entries:
-        print(f"  {status}: {message}", file=stream)
-    if result.errors:
-        print(
-            f"Found {len(result.errors)} error(s); the simulation was not started.",
-            file=stream,
-        )
-    return result.ok
+def report(result, show_summary=False):
+    """Print the final summary of the verification."""
+    verify_logger.info(
+        f"{len(result.errors)} errors | {len(result.warnings)} warnings | {len(result.passed)} passed."
+    )
+    if show_summary:
+        header = "Verification Summary:"
+        separator = "=" * len(header)
+        verify_logger.info(f"{header}\n{separator}")
+        for category, items in [
+            ("ERRORS", result.errors),
+            ("WARNINGS", result.warnings),
+            ("PASSED", result.passed),
+        ]:
+            content = (
+                "\n".join(f"  - {item}" for item in items) if items else "  - None"
+            )
+            verify_logger.info(f"{category}:\n{content}")
 
 
 def _check_simulation(section, now, result):
-    """Check the Simulation section; return (start, last_update) if the window is valid."""
+    """Check the Simulation interval parameters."""
+    verify_logger.info("Verifying simulation time interval...")
+    # Default start; same rounding as SimulationTime.set_to_current_time().
+    start = (now or datetime.now()).replace(second=0, microsecond=0)
     raw_start = section["desired_starttime"]
     # Default start; same rounding as SimulationTime.set_to_current_time().
     start = (now or datetime.now()).replace(second=0, microsecond=0)
     if raw_start is None:
-        result.succeed(
-            f"Simulation.desired_starttime: null, the run starts at the current time "
-            f"{start:%Y-%m-%d %H:%M}."
-        )
+        verify_logger.info("Start not provided, using current time")
     else:
         try:
             start = datetime.strptime(raw_start, START_TIME_FORMAT)
-            result.succeed(f"Simulation.desired_starttime: {start:%Y-%m-%d %H:%M}.")
         except (TypeError, ValueError):
             result.fail(
                 f"Simulation.desired_starttime {raw_start!r} must be 'YYYY-MM-DD HH:MM' or null."
             )
     result.start_time = start
+    result.succeed(f"Simulation start:\t{start.strftime(START_TIME_FORMAT)}")
     # A timestep of 0 never advances the clock, so the run would never end.
     if not _is_count(section["timestep"], 1):
         result.fail(
@@ -221,6 +217,7 @@ def _check_simulation(section, now, result):
     result.end_time = (
         last_update_time(start, sim_length, result.timestep) if result.ok else start
     )
+    result.succeed(f"Simulation end:\t\t{result.end_time.strftime(START_TIME_FORMAT)}")
     # Cluster matches policies by substring, so a typo would silently run as 'none'.
     if section["savings_policy"] not in VALID_SAVINGS_POLICIES:
         result.fail(
@@ -232,6 +229,7 @@ def _check_simulation(section, now, result):
 
 
 def _check_jobs(section, result):
+    verify_logger.info("Verifying jobs config...")
     for key in ("initial_mix", "regular_incoming_mix"):
         mix = section[key]
         if not isinstance(mix, dict) or not all(
@@ -241,7 +239,7 @@ def _check_jobs(section, result):
                 f"jobs.{key} must map VO names to non-negative integers, got {mix!r}."
             )
         else:
-            result.succeed(f"jobs.{key}: {mix or 'none'}.")
+            result.succeed(f"{key}: {mix or 'none'}.")
     incoming = section.get("incoming_timestep")
     if not section["regular_incoming_mix"]:
         return
@@ -255,32 +253,28 @@ def _check_jobs(section, result):
 
 
 def _check_cluster(section, jobs, result):
+    verify_logger.info("Verifying cluster inventory and power profiles ...")
     try:
-        inventory, worker_nodes = load_cluster_inventory(
+        load_cluster_inventory(
             section["inventory_csv"],
             section["frequency_csv"],
+            result,
             cluster_name=section["cluster_name"],
             strict=section["strict"],
         )
     except (KeyError, ValueError, OSError, UnicodeDecodeError, csv.Error) as exc:
         result.fail(f"The cluster files cannot be loaded: {type(exc).__name__}: {exc}")
         return
-    result.succeed(
-        f"Cluster files '{section['inventory_csv']}' and '{section['frequency_csv']}' loaded."
-    )
 
-    if not worker_nodes:
-        result.fail(
-            f"The cluster has no worker nodes: no inventory row of cluster "
-            f"{section['cluster_name']!r} with machines and frequency data was loaded."
-        )
+    if not result.worker_nodes:
+        result.fail(f"The cluster {section['cluster_name']} has no worker nodes...")
         return
+    verify_logger.info(f"Loaded cluster inventory from '{section['inventory_csv']}' .")
+    verify_logger.info(f"Loaded power profiles from '{section['frequency_csv']}' .")
     result.succeed(
-        f"Cluster {section['cluster_name']!r} has {len(worker_nodes)} worker node(s) "
-        f"of {len(inventory)} type(s)."
+        f"Cluster {section['cluster_name']!r} has {len(result.worker_nodes)} worker node(s) "
+        f"of {len(result.inventory)} type(s)."
     )
-    result.inventory = inventory
-    result.worker_nodes = worker_nodes
 
     # A queued job that fits no node blocks the head of the queue for the rest of the run.
     vos = {
@@ -294,7 +288,9 @@ def _check_cluster(section, jobs, result):
         cores, gb_per_core = LARGEST_JOB_BY_VO.get(vo, LARGEST_GENERIC_JOB)
         # The nodes are still idle, so this is the scheduler's own test on an empty node.
         largest_job = Job(f"{vo}-largest", 0, gb_per_core, cores)
-        fitting = sum(node.can_schedule_job(largest_job) for node in worker_nodes)
+        fitting = sum(
+            node.can_schedule_job(largest_job) for node in result.worker_nodes
+        )
         if not fitting:
             result.fail(
                 f"Jobs of VO '{vo}' can need {cores} core(s) and {cores * gb_per_core} GB, "
@@ -303,19 +299,20 @@ def _check_cluster(section, jobs, result):
         else:
             result.succeed(
                 f"Jobs of VO '{vo}' (up to {cores} core(s) and {cores * gb_per_core} GB) fit "
-                f"on {fitting} of {len(worker_nodes)} worker node(s)."
+                f"on {fitting} of {len(result.worker_nodes)} worker node(s)."
             )
 
 
-def _check_carbon_data(section, result):
+def _check_carbon_data(section, result: VerificationResult):
     """Load the rows from the start segment to the first row at or after the last update."""
+    verify_logger.info("Verifying carbon intensity data ...")
     path = Path(os.path.join(section["folder"], section["filename"]))
     try:
         lines = path.read_text(encoding="utf-8-sig").splitlines()
     except (OSError, UnicodeDecodeError) as exc:
         result.fail(f"The carbon_intensity file cannot be read: {exc}")
         return
-    result.succeed(f"The carbon_intensity file '{path}' was read.")
+    verify_logger.info(f"Loaded carbon intensity data from '{path}'.")
 
     start_segment = SimulationTime.find_hh_segment(result.start_time)
     rows = []
