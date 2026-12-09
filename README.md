@@ -157,7 +157,7 @@ It reports what would otherwise make a run hang, crash part-way, or silently pro
 
 An invalid `output.verbosity` is only a warning; ORACLE-D then uses `medium`.
 
-When `desired_starttime` is `null`, the current time is fixed once at start-up and written into the run's copy of `config.json`, so the checked window is the simulated one.
+If `desired_starttime` is `null`, the simulation starts at the current time, rounded down to the minute. The resolved start time is included in `summary.json`; the run directory’s `config.json` retains null.
 
 ## Configuration
 The simulation is configured via a JSON config file. The default is `config.json` in the repository root, and another file can be selected with `--config`. In there, all relevant parameters are specified. They are split into several sections dealing with the different parts of the code.

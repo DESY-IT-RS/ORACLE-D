@@ -59,7 +59,7 @@ class Cluster:
         self._timestep_carbon_consumed = 0
         self._timestep_occupancy = 0
         self._days = 0
-        self._last_day = ""
+        self._last_day = None
 
         self._job_submitted_handler = None
         self._energy_and_carbon_consumed_handler = None

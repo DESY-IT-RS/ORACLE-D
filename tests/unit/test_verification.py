@@ -78,8 +78,8 @@ def test_missing_entries_are_listed_together(base_config):
 @pytest.mark.parametrize(
     "section, key, value, fragment",
     [
-        ("Simulation", "timestep", 0, "Simulation.timestep"),
-        ("Simulation", "simulation_length", 3600.5, "Simulation.simulation_length"),
+        ("Simulation", "timestep", 0, "Simulation timestep"),
+        ("Simulation", "simulation_length", 3600.5, "Simulation length"),
         ("Simulation", "desired_starttime", "16.01.2024 16:00", "desired_starttime"),
         ("Simulation", "savings_policy", "None", "Simulation.savings_policy"),
         ("carbon_intensity", "high_CI_threshold", "400", "high_CI_threshold"),
@@ -212,8 +212,8 @@ def test_every_check_of_a_valid_config_reports_a_success(base_config):
     assert len(result.passed) == 14
     assert "All required config entries are present." == result.passed[0]
     assert "Simulation start:\t2024-01-16 16:00" == result.passed[1]
-    assert "simulation_length: 21600 s." == result.passed[2]
-    assert "timestep: 18000 s." == result.passed[3]
+    assert "Simulation timestep: 18000 s." == result.passed[2]
+    assert "Simulation length: 21600 s." == result.passed[3]
     assert "Simulation end:\t\t2024-01-17 02:00" == result.passed[4]
     assert "Simulation.savings_policy: 'none'." == result.passed[5]
     assert "initial_mix: {'GridPP': 1}." == result.passed[6]

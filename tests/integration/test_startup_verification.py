@@ -30,7 +30,7 @@ def test_all_config_errors_are_reported_in_one_run(run_simulation, base_config):
 
     assert run.result.returncode == 1
     assert "Simulation.savings_policy" in run.result.stdout
-    assert "Simulation.timestep" in run.result.stdout
+    assert "Simulation timestep" in run.result.stdout
     assert "no worker nodes" in run.result.stdout
     assert "3 errors" in run.result.stdout
     assert run.run_dirs == []
