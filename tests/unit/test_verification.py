@@ -79,8 +79,8 @@ def test_missing_entries_are_listed_together(base_config):
 @pytest.mark.parametrize(
     "section, key, value, fragment",
     [
-        ("Simulation", "timestep", 0, "Simulation.timestep"),
-        ("Simulation", "simulation_length", 3600.5, "Simulation.simulation_length"),
+        ("Simulation", "timestep", 0, "Simulation timestep"),
+        ("Simulation", "simulation_length", 3600.5, "Simulation length"),
         ("Simulation", "desired_starttime", "16.01.2024 16:00", "desired_starttime"),
         ("Simulation", "savings_policy", "None", "Simulation.savings_policy"),
         ("carbon_intensity", "high_CI_threshold", "400", "high_CI_threshold"),
@@ -247,7 +247,7 @@ def test_report_lists_successes_only_when_asked(base_config):
     # Outcomes keep the order of the checks: the policy error sits between the timestep and job lines.
     timestep, policy, jobs = (
         next(i for i, line in enumerate(lines) if text in line)
-        for text in ("Simulation.timestep", "savings_policy", "jobs.initial_mix")
+        for text in ("Simulation timestep", "savings_policy", "jobs.initial_mix")
     )
     assert timestep < policy < jobs
     assert lines[policy].startswith("  ERROR:")

@@ -81,8 +81,10 @@ class VerificationResult:
     # Every outcome as (status, message), in the order the checks ran.
     log: list[tuple[str, str]] = field(default_factory=list)
     # Filled in when the corresponding checks pass.
-    start_time: datetime | None = None
+    # Initial value provided for static analysis
+    start_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
     end_time: datetime | None = None
+    timestep: int = 600  # 10 minutes
     inventory: dict | None = None
     worker_nodes: list | None = None
     carbon_data: list[list[str]] | None = None
@@ -200,17 +202,24 @@ def _check_simulation(section, now, result):
             )
     result.start_time = start
     # A timestep of 0 never advances the clock, so the run would never end.
-    for key in ("simulation_length", "timestep"):
-        if not _is_count(section[key], 1):
-            result.fail(
-                f"Simulation.{key} must be a positive integer (seconds), got {section[key]!r}."
-            )
-        else:
-            result.succeed(f"Simulation.{key}: {section[key]} s.")
+    if not _is_count(section["timestep"], 1):
+        result.fail(
+            f"Simulation timestep must be a positive integer (seconds), got {section['timestep']!r}."
+        )
+    else:
+        result.timestep = int(section["timestep"])
+        result.succeed(f"Simulation timestep: {result.timestep} s.")
+    # Simulation length; setting to 1 for static analysis
+    sim_length = 1
+    if not _is_count(section["simulation_length"], 1):
+        result.fail(
+            f"Simulation length must be a positive integer (seconds), got {section['simulation_length']!r}."
+        )
+    else:
+        sim_length = int(section["simulation_length"])
+        result.succeed(f"Simulation timestep: {sim_length} s.")
     result.end_time = (
-        last_update_time(start, section["simulation_length"], section["timestep"])
-        if result.ok
-        else start
+        last_update_time(start, sim_length, result.timestep) if result.ok else start
     )
     # Cluster matches policies by substring, so a typo would silently run as 'none'.
     if section["savings_policy"] not in VALID_SAVINGS_POLICIES:

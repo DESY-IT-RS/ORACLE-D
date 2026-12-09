@@ -14,10 +14,10 @@ logger = Logging.get_logger()
 
 
 class SimulationTime:
-    def __init__(self, time):
+    def __init__(self, time, timestep):
         self._time = time
         self._start_time = time
-        self._timestep_seconds = 600
+        self._timestep_seconds = timestep
 
         self._origin = datetime.now()
         logger.debug(f"Reference origin time: {self._origin}")
