@@ -172,7 +172,7 @@ class Simulation:
             "max_end_time": str(
                 self._simulation_time.get_start_datetime() + self._simulation_length
             ),
-            "simulation_length_seconds": self._simulation_length.seconds,
+            "simulation_length_seconds": int(self._simulation_length.total_seconds()),
             "timestep_seconds": self._simulation_time.get_timestep(),
             "savings_policy": self._cluster._energy_saving_try,
             "carbon_intensity": {
@@ -278,7 +278,7 @@ class Simulation:
                 )  # Real Time
                 logger.info(
                     "Reached the simulation length of %s s; ending the simulation at %s.",
-                    self._simulation_length.seconds,
+                    int(self._simulation_length.total_seconds()),
                     self._simulation_time.get_current_datetime(),
                 )
                 self._datalogger.print_summary(
