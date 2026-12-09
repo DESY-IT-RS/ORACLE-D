@@ -184,6 +184,8 @@ def _check_simulation(section, now, result):
     # Default start; same rounding as SimulationTime.set_to_current_time().
     start = (now or datetime.now()).replace(second=0, microsecond=0)
     raw_start = section["desired_starttime"]
+    # Default start; same rounding as SimulationTime.set_to_current_time().
+    start = (now or datetime.now()).replace(second=0, microsecond=0)
     if raw_start is None:
         verify_logger.info("Start not provided, using current time")
     else:
