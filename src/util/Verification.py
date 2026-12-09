@@ -217,7 +217,7 @@ def _check_simulation(section, now, result):
         )
     else:
         sim_length = int(section["simulation_length"])
-        result.succeed(f"Simulation timestep: {sim_length} s.")
+        result.succeed(f"Simulation length: {sim_length} s.")
     result.end_time = (
         last_update_time(start, sim_length, result.timestep) if result.ok else start
     )
