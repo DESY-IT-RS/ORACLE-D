@@ -83,7 +83,7 @@ class VerificationResult:
     # Filled in when the corresponding checks pass.
     # Initial value provided for static analysis
     start_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
-    end_time: datetime | None = None
+    end_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
     timestep: int = 600  # 10 minutes
     inventory: dict | None = None
     worker_nodes: list | None = None
