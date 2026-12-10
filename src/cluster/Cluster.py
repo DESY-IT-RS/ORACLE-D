@@ -59,7 +59,7 @@ class Cluster:
         self._timestep_carbon_consumed = 0
         self._timestep_occupancy = 0
         self._days = 0
-        self._last_day = ""
+        self._last_day = None
 
         self._job_submitted_handler = None
         self._energy_and_carbon_consumed_handler = None
@@ -134,7 +134,6 @@ class Cluster:
         # ---------------------------------
         ### Running jobs ###
 
-        #        if self._simulation_time.get_current_datetime().strftime('%H:%M') in ('00:00','00:01','00:02','00:03','00:04','00:05','00:06','00:07','00:08','00:09'):
         day = self._simulation_time.get_current_datetime().date()
         if day != self._last_day:
             sim_logger.debug(f"Daily power dissipated: {self._daily_power} kWh")

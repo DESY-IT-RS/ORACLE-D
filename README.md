@@ -116,23 +116,37 @@ The default running mode is to run 50,000 'GridPP' jobs on the default DESY Grid
 
 
 ## Start-up verification
-Before anything is simulated or written, `src/util/Verification.py` checks the whole configuration and reads the cluster and carbon-intensity files. It collects every problem, prints all warnings and errors together, and stops with exit code 1 if there is at least one error; no run directory is created in that case. Warnings are also written to the run's `simulation.log`. To only run the checks:
+Before any simulation or file writing occurs, `src/util/Verification.py` checks the configuration and input data files. It verifies that all required keys are present, validates simulation parameters (such as time steps and save policies), ensures the cluster inventory can be loaded, and verifies that the carbon-intensity data covers the requested window.
+
+The verification module logs its progress as it performs these checks. It collects every problem, such as missing configuration entries, invalid start times, or unreadable data files, and exits with code 1 if any errors are found.
+
+To only run the checks and see a report:
 ```
 python3 src/Main.py --config path/to/config.json --verify-only
 ```
-With `--verify-only` the report goes to standard output and lists every check in order, with an `OK` line for each one that passed (for example the start time, the cluster size, and how far the carbon data covers the run) and an `ERROR` or `WARNING` line in its place otherwise. A normal run prints only warnings and errors. For example, with a misspelled savings policy:
+With `--verify-only` the program outputs a collated report of all errors, warnings, and successful checks, then halts execution. A normal run will also report the count of errors and warnings found before starting the simulation.
+For example, a report generated in `--verify-only` mode with a misspelled savings policy:
 ```
-Configuration check for config.json:
-  OK: All required config entries are present.
-  OK: Simulation.desired_starttime: 2024-01-16 16:00.
-  OK: Simulation.simulation_length: 604800 s.
-  OK: Simulation.timestep: 600 s.
-  ERROR: Simulation.savings_policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast.
-  OK: jobs.initial_mix: {'GridPP': 50000}.
-  ...
-  OK: The carbon_intensity file covers the run up to its last update at 2024-01-23 16:00.
-  OK: All 673 carbon_intensity rows inside the simulation window are valid.
-Found 1 error(s); the simulation was not started.
+Verification Summary:
+=====================
+ERRORS:
+  - Simulation.savings_policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast.
+WARNINGS:
+  - None
+PASSED:
+  - All required config entries are present.
+  - Simulation start:	2024-01-16 16:00
+  - simulation_length: 21600 s.
+  - timestep: 18000 s.
+  - Simulation end:		2024-01-17 02:00
+  - initial_mix: {'GridPP': 1}.
+  - regular_incoming_mix: none.
+  - Cluster 'TEST' has 1 worker node(s) of 1 type(s).
+  - Jobs of VO 'GridPP' (up to 1 core(s) and 2 GB) fit on 1 of 1 worker node(s).
+  - The carbon_intensity file has a row for the start segment 2024-01-16 16:00.
+  - The carbon_intensity file covers the run up to its last update at 2024-01-17 02:00.
+  - All 21 carbon_intensity rows inside the simulation window are valid.
+  - carbon_intensity.high_CI_threshold: 400 gCO2e/kWh.
 ```
 
 It reports what would otherwise make a run hang, crash part-way, or silently produce wrong numbers:
@@ -141,9 +155,9 @@ It reports what would otherwise make a run hang, crash part-way, or silently pro
 - a VO in the job mixes whose largest job (cores and memory) fits on no node type, since such a job would block the queue for the rest of the run;
 - a carbon-intensity file that cannot be read or does not cover the simulated window. The window starts at the half-hour segment containing the start time and ends at the first row at or after the last update. The last update is at `start + ceil(simulation_length / timestep) * timestep`, so it can lie up to one timestep beyond `start + simulation_length`. Within the window, timestamps must be strictly increasing with at most 30 minutes between rows (15-minute data is fine), and every forecast and actual value must be a non-negative number.
 
-An invalid `output.verbosity` is only a warning; ORACLE-D then uses `high`.
+An invalid `output.verbosity` is only a warning; ORACLE-D then uses `medium`.
 
-When `desired_starttime` is `null`, the current time is fixed once at start-up and written into the run's copy of `config.json`, so the checked window is the simulated one.
+If `desired_starttime` is `null`, the simulation starts at the current time, rounded down to the minute. The resolved start time is included in `summary.json`; the run directory’s `config.json` retains null.
 
 ## Configuration
 The simulation is configured via a JSON config file. The default is `config.json` in the repository root, and another file can be selected with `--config`. In there, all relevant parameters are specified. They are split into several sections dealing with the different parts of the code.

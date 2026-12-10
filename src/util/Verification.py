@@ -82,8 +82,10 @@ class VerificationResult:
     warnings: list[str] = field(default_factory=list)
     passed: list[str] = field(default_factory=list)
     # Filled in when the corresponding checks pass.
-    start_time: datetime | None = None
-    end_time: datetime | None = None
+    # Initial value provided for static analysis
+    start_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
+    end_time: datetime = datetime(2024, 1, 1, 0, 0, 0)
+    timestep: int = 600  # 10 minutes
     inventory: dict[str, int] = field(default_factory=dict)
     worker_nodes: list[WorkerNode] = field(default_factory=list)
     carbon_data: list[list[str]] | None = None
@@ -157,11 +159,24 @@ def verify_config(config, now=None):
     return result
 
 
-def report(result, config_path=None, stream=None, show_passed=False):
+def report(result, show_summary=False):
     """Print the final summary of the verification."""
     verify_logger.info(
         f"{len(result.errors)} errors | {len(result.warnings)} warnings | {len(result.passed)} passed."
     )
+    if show_summary:
+        header = "Verification Summary:"
+        separator = "=" * len(header)
+        verify_logger.info(f"{header}\n{separator}")
+        for category, items in [
+            ("ERRORS", result.errors),
+            ("WARNINGS", result.warnings),
+            ("PASSED", result.passed),
+        ]:
+            content = (
+                "\n".join(f"  - {item}" for item in items) if items else "  - None"
+            )
+            verify_logger.info(f"{category}:\n{content}")
 
 
 def _check_simulation(section, now, result):
@@ -170,6 +185,8 @@ def _check_simulation(section, now, result):
     # Default start; same rounding as SimulationTime.set_to_current_time().
     start = (now or datetime.now()).replace(second=0, microsecond=0)
     raw_start = section["desired_starttime"]
+    # Default start; same rounding as SimulationTime.set_to_current_time().
+    start = (now or datetime.now()).replace(second=0, microsecond=0)
     if raw_start is None:
         verify_logger.info("Start not provided, using current time")
     else:
@@ -180,21 +197,28 @@ def _check_simulation(section, now, result):
                 f"Simulation.desired_starttime {raw_start!r} must be 'YYYY-MM-DD HH:MM' or null."
             )
     result.start_time = start
-    verify_logger.debug(f"Simulation start:\t{start}")
+    result.succeed(f"Simulation start:\t{start.strftime(START_TIME_FORMAT)}")
     # A timestep of 0 never advances the clock, so the run would never end.
-    for key in ("simulation_length", "timestep"):
-        if not _is_count(section[key], 1):
-            result.fail(
-                f"Simulation.{key} must be a positive integer (seconds), got {section[key]!r}."
-            )
-        else:
-            result.succeed(f"{key}: {section[key]} s.")
+    if not _is_count(section["timestep"], 1):
+        result.fail(
+            f"Simulation timestep must be a positive integer (seconds), got {section['timestep']!r}."
+        )
+    else:
+        result.timestep = int(section["timestep"])
+        result.succeed(f"Simulation timestep: {result.timestep} s.")
+    # Simulation length; setting to 1 for static analysis
+    sim_length = 1
+    if not _is_count(section["simulation_length"], 1):
+        result.fail(
+            f"Simulation length must be a positive integer (seconds), got {section['simulation_length']!r}."
+        )
+    else:
+        sim_length = int(section["simulation_length"])
+        result.succeed(f"Simulation length: {sim_length} s.")
     result.end_time = (
-        last_update_time(start, section["simulation_length"], section["timestep"])
-        if section["timestep"] > 0
-        else start
+        last_update_time(start, sim_length, result.timestep) if result.ok else start
     )
-    verify_logger.debug(f"Simulation end:\t\t{result.end_time}")
+    result.succeed(f"Simulation end:\t\t{result.end_time.strftime(START_TIME_FORMAT)}")
     # Cluster matches policies by substring, so a typo would silently run as 'none'.
     if section["savings_policy"] not in VALID_SAVINGS_POLICIES:
         result.fail(

@@ -30,7 +30,7 @@ def test_all_config_errors_are_reported_in_one_run(run_simulation, base_config):
 
     assert run.result.returncode == 1
     assert "Simulation.savings_policy" in run.result.stdout
-    assert "Simulation.timestep" in run.result.stdout
+    assert "Simulation timestep" in run.result.stdout
     assert "no worker nodes" in run.result.stdout
     assert "3 errors" in run.result.stdout
     assert run.run_dirs == []
@@ -59,7 +59,7 @@ def test_verify_only_checks_without_running(tmp_path, minimal_config):
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "0 errors | 0 warnings | 12 passed." in result.stdout
+    assert "0 errors | 0 warnings | 14 passed." in result.stdout
     assert not minimal_config.run_base_dir.exists()
 
 

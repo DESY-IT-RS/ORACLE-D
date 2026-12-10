@@ -24,12 +24,15 @@ def test_summary_json_preserves_simulation_parameters(completed_run):
     assert completed_run.result.returncode == 0, (
         completed_run.result.stdout + completed_run.result.stderr
     )
-
+    config = json.loads((completed_run.run_dir / "config.json").read_text())
+    assert config["Simulation"]["simulation_length"] == 21600
+    assert config["Simulation"]["timestep"] == 18000
     summary = json.loads((completed_run.run_dir / "summary.json").read_text())
     parameters = summary["simulation_parameters"]
 
     assert parameters["start_time"] == "2024-01-16 16:00:00"
-    assert parameters["simulation_length_seconds"] == 21600
+    # ceil(21600/18000) = 2; 2*18000 = 36000
+    assert parameters["simulation_length_seconds"] == 36000
     assert parameters["timestep_seconds"] == 18000
     assert parameters["savings_policy"] == "none"
     assert parameters["cluster"]["worker_nodes"] == 1

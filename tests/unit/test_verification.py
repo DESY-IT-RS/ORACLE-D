@@ -78,8 +78,8 @@ def test_missing_entries_are_listed_together(base_config):
 @pytest.mark.parametrize(
     "section, key, value, fragment",
     [
-        ("Simulation", "timestep", 0, "Simulation.timestep"),
-        ("Simulation", "simulation_length", 3600.5, "Simulation.simulation_length"),
+        ("Simulation", "timestep", 0, "Simulation timestep"),
+        ("Simulation", "simulation_length", 3600.5, "Simulation length"),
         ("Simulation", "desired_starttime", "16.01.2024 16:00", "desired_starttime"),
         ("Simulation", "savings_policy", "None", "Simulation.savings_policy"),
         ("carbon_intensity", "high_CI_threshold", "400", "high_CI_threshold"),
@@ -209,31 +209,33 @@ def test_bad_rows_outside_the_window_are_ignored(base_config, tmp_path):
 def test_every_check_of_a_valid_config_reports_a_success(base_config):
     result = verify_config(base_config)
 
-    assert len(result.passed) == 12
+    assert len(result.passed) == 14
     assert "All required config entries are present." == result.passed[0]
-    assert "simulation_length: 21600 s." == result.passed[1]
-    assert "timestep: 18000 s." == result.passed[2]
-    assert "Simulation.savings_policy: 'none'." == result.passed[3]
-    assert "initial_mix: {'GridPP': 1}." == result.passed[4]
-    assert "regular_incoming_mix: none." == result.passed[5]
-    assert "Cluster 'TEST' has 1 worker node(s) of 1 type(s)." == result.passed[6]
+    assert "Simulation start:\t2024-01-16 16:00" == result.passed[1]
+    assert "Simulation timestep: 18000 s." == result.passed[2]
+    assert "Simulation length: 21600 s." == result.passed[3]
+    assert "Simulation end:\t\t2024-01-17 02:00" == result.passed[4]
+    assert "Simulation.savings_policy: 'none'." == result.passed[5]
+    assert "initial_mix: {'GridPP': 1}." == result.passed[6]
+    assert "regular_incoming_mix: none." == result.passed[7]
+    assert "Cluster 'TEST' has 1 worker node(s) of 1 type(s)." == result.passed[8]
     assert (
         "Jobs of VO 'GridPP' (up to 1 core(s) and 2 GB) fit on 1 of 1 worker node(s)."
-        == result.passed[7]
-    )
-    assert (
-        "The carbon_intensity file has a row for the start segment 2024-01-16 16:00."
-        == result.passed[8]
-    )
-    assert (
-        "The carbon_intensity file covers the run up to its last update at 2024-01-17 02:00."
         == result.passed[9]
     )
     assert (
-        "All 21 carbon_intensity rows inside the simulation window are valid."
+        "The carbon_intensity file has a row for the start segment 2024-01-16 16:00."
         == result.passed[10]
     )
-    assert "carbon_intensity.high_CI_threshold: 400 gCO2e/kWh." == result.passed[11]
+    assert (
+        "The carbon_intensity file covers the run up to its last update at 2024-01-17 02:00."
+        == result.passed[11]
+    )
+    assert (
+        "All 21 carbon_intensity rows inside the simulation window are valid."
+        == result.passed[12]
+    )
+    assert "carbon_intensity.high_CI_threshold: 400 gCO2e/kWh." == result.passed[13]
 
 
 def test_failed_check_replaces_its_success(base_config):
@@ -241,7 +243,7 @@ def test_failed_check_replaces_its_success(base_config):
 
     result = verify_config(base_config)
 
-    assert 11 == len(result.passed)
+    assert 13 == len(result.passed)
     assert 1 == len(result.errors)
     assert not any("savings_policy" in m for m in result.passed)
     assert (

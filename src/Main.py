@@ -54,9 +54,7 @@ def main(config_path=None, verify_only=False):
     Logging.set_logging_levels(config.get("output", {}).get("verbosity", "medium"))
     # Verify config and data
     verified = Verification.verify_config(config)
-    verify_logger.info(
-        f"{len(verified.errors)} errors | {len(verified.warnings)} warnings | {len(verified.passed)} passed."
-    )
+    Verification.report(verified, verify_only)
     if not verified.ok:
         verify_logger.critical("Verification failed! Exiting.")
         sys.exit(1)
