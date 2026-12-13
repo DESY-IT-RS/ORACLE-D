@@ -279,11 +279,11 @@ The fields read are:
 
 A machine file without these values is incomplete: with `strict` true the run stops, otherwise the machine is skipped with a warning.
 
-The shipped default cluster, used by `config.json`, is `data/cluster/default-machines/`: the 310 machines of `default-machinegroups_inventory.csv` and `default-frequency_dependence.csv`, one file each, made by
+No machine files are shipped. To run the default cluster from per-machine files, write its 310 machines, one file each, into a directory of your choice and point `cluster.inventory_dir` at it:
 
 ```
 python3 data/cluster/csv_to_machine_json.py data/cluster/default-machinegroups_inventory.csv \
-    data/cluster/default-frequency_dependence.csv data/cluster/default-machines
+    data/cluster/default-frequency_dependence.csv <out_dir>
 ```
 
 The files hold only the fields listed above; the simulation ignores every other field of the inventory template, so complete files from the inventory script load the same way. The installation date is the CSV year on 1 January, and the memory is one module of the machine's total. The machines are named `<type>_<subtype>-NNN` as by the CSV loader and the files are numbered in CSV order, so both loaders build the same nodes in the same order (the scheduler fills nodes in that order) and a run gives the same results with either.

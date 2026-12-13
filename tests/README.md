@@ -39,8 +39,9 @@ fixtures in `tests/fixtures/` and write run output to pytest temporary directori
   `strict=True` and keeps the first machine otherwise.
 - **test_load_cluster_directory_missing_directory** — a missing directory raises
   `FileNotFoundError`.
-- **test_shipped_default_machine_files_match_the_default_csvs** — the 310 files in
-  `data/cluster/default-machines/` give, in the same order, the same nodes (hostname,
+- **test_converted_default_csvs_give_the_same_nodes_as_the_csv_loader** — the 310 files
+  that `data/cluster/csv_to_machine_json.py` writes from the default CSVs into a temporary
+  directory give, in the same order, the same nodes (hostname,
   threads, RAM, idle power, frequencies, powers, HEPScores, cpu model, year) as the default
   CSVs.
 

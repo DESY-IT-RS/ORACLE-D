@@ -10,7 +10,7 @@ and the files are numbered in CSV order, so both loaders build the nodes in the 
 
     python3 data/cluster/csv_to_machine_json.py \\
         data/cluster/default-machinegroups_inventory.csv \\
-        data/cluster/default-frequency_dependence.csv data/cluster/default-machines
+        data/cluster/default-frequency_dependence.csv <out_dir>
 """
 
 import argparse

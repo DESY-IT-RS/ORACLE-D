@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -297,8 +299,19 @@ def test_load_cluster_directory_missing_directory(tmp_path):
         _load_directory(tmp_path / "missing")
 
 
-def test_shipped_default_machine_files_match_the_default_csvs():
+def test_converted_default_csvs_give_the_same_nodes_as_the_csv_loader(tmp_path):
     data_dir = Path(__file__).resolve().parents[2] / "data" / "cluster"
+    subprocess.run(
+        [
+            sys.executable,
+            str(data_dir / "csv_to_machine_json.py"),
+            str(data_dir / "default-machinegroups_inventory.csv"),
+            str(data_dir / "default-frequency_dependence.csv"),
+            str(tmp_path),
+        ],
+        check=True,
+        capture_output=True,
+    )
     csv_result = VerificationResult()
     load_cluster_inventory(
         data_dir / "default-machinegroups_inventory.csv",
@@ -306,7 +319,7 @@ def test_shipped_default_machine_files_match_the_default_csvs():
         csv_result,
         cluster_name="DEFAULT",
     )
-    json_result = _load_directory(data_dir / "default-machines", group="DEFAULT")
+    json_result = _load_directory(tmp_path, group="DEFAULT")
 
     def describe(node):
         return (

@@ -175,7 +175,7 @@ def _read_node_json(path: Path) -> WorkerNode:
     """Build one `WorkerNode` from a per-machine inventory JSON; raise ValueError if incomplete."""
     node = json.loads(path.read_text(encoding="utf-8"))
     try:
-        hostname = node["node_id"].strip()
+        node_id = node["node_id"].strip()
         threads = int(node["number_of_vcores"])
         memory_gb = sum(
             float(ram["number_of_modules"]) * float(ram["storage_per_module_gb"])
@@ -199,7 +199,7 @@ def _read_node_json(path: Path) -> WorkerNode:
         ) from exc
 
     problems = []
-    if not hostname:
+    if not node_id:
         problems.append("empty node_id")
     if threads < 1:
         problems.append(f"number_of_vcores = {threads}")
@@ -227,8 +227,8 @@ def _read_node_json(path: Path) -> WorkerNode:
         f / 1000.0: (p, h) for f, p, h in zip(frequencies_mhz, powers_w, hep_scores)
     }
     return WorkerNode(
-        hostname,
-        0,
+        node_id,
+        None,
         threads,
         memory_gb,
         idle_power_w,
@@ -236,7 +236,6 @@ def _read_node_json(path: Path) -> WorkerNode:
         "",
         cpu_model,
         year,
-        hostname=hostname,
     )
 
 
@@ -264,14 +263,12 @@ def load_cluster_directory(
         If True, raise an error on incomplete or invalid node data.
         If False, warn and skip the machine. Defaults to True.
 
-    The inventory maps each hostname to 1; the worker nodes are in file-name order.
+    The inventory maps each node_id to 1; the worker nodes are in file-name order.
     """
     inventory_dir = _resolve_path(inventory_dir)
     if not inventory_dir.is_dir():
         raise FileNotFoundError(f"Inventory directory {inventory_dir} does not exist")
 
-    inventory = {}
-    worker_nodes = []
     for path in sorted(p for p in inventory_dir.glob(pattern) if p.is_file()):
         try:
             node = json.loads(path.read_text(encoding="utf-8"))
@@ -290,15 +287,12 @@ def load_cluster_directory(
                 raise
             verification_result.warn(f"Skipping machine: {exc}")
             continue
-        if worker_node.hostname in inventory:
-            message = f"Duplicate node_id {worker_node.hostname!r} in {path}"
+        if worker_node.node_key in verification_result.inventory:
+            message = f"Duplicate node_id {worker_node.node_key!r} in {path}"
             if strict:
                 raise ValueError(message)
             verification_result.warn(f"Skipping machine: {message}")
             continue
 
-        inventory[worker_node.hostname] = 1
-        worker_nodes.append(worker_node)
-
-    verification_result.inventory.update(inventory)
-    verification_result.worker_nodes.extend(worker_nodes)
+        verification_result.inventory[worker_node.node_key] = 1
+        verification_result.worker_nodes.append(worker_node)

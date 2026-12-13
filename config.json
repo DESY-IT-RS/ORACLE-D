@@ -14,7 +14,8 @@
   
     "cluster" : {
         "cluster_name" : "DEFAULT",
-        "inventory_dir" : "data/cluster/default-machines",
+        "inventory_csv" : "data/cluster/default-machinegroups_inventory.csv",
+        "frequency_csv" : "data/cluster/default-frequency_dependence.csv",
         "strict" : false
     },
 
