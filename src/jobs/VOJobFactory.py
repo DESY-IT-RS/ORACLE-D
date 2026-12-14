@@ -28,14 +28,11 @@ class VOJobFactory:
         return duration_mins * 60
 
     def __require_cores(self):
+        if self._cores_requested is not None:
+            return self._cores_requested
         # Determine whether you are running a Single or multicore job.
-        if self._cores_requested is None:
-            core_num_seed = random.gauss(0, 1)
-            if core_num_seed < 0:
-                self._cores_requested = 8  # Random 50% chance of requiring 8 or 1 core.
-            else:
-                self._cores_requested = 1
-        return self._cores_requested
+        # Random 50% chance of requiring 8 or 1 core.
+        return 8 if random.gauss(0, 1) < 0 else 1
 
     def create_job(self):
         self._job_number += 1
@@ -59,10 +56,10 @@ class GridPPJobFactory(VOJobFactory):
         return durationmins * 60
 
     def __require_cores(self):
+        if self._cores_requested is not None:
+            return self._cores_requested
         # 100% chance of requiring 1 core if nothing is specified.
-        if self._cores_requested == None:
-            self._cores_requested = 1
-        return self._cores_requested
+        return 1
 
     def create_job(self):
         self._job_number += 1
@@ -93,14 +90,12 @@ class ATLASJobFactory(VOJobFactory):
         return duration_mins * 60
 
     def __require_cores(self):
+        if self._cores_requested is not None:
+            return self._cores_requested
         # Determine whether you are running a Single or multicore job.
-        if self._cores_requested is None:
-            core_num_seed = random.randint(0, 101)
-            if core_num_seed < 80:
-                self._cores_requested = 8  # 80% chance of requiring 8 cores.
-            else:
-                self._cores_requested = 1  # 20% chance of requiring 1 core.
-        return self._cores_requested
+        # 80% chance of requiring 8 cores.
+        # 20% chance of requiring 1 core.
+        return 8 if random.random() < 0.8 else 1
 
     def create_job(self):
         self._job_number += 1
@@ -145,14 +140,12 @@ class LHCbJobFactory(VOJobFactory):
         return duration_mins * 60
 
     def __require_cores(self):
+        if self._cores_requested is not None:
+            return self._cores_requested
         # Determine whether you are running a Single or multicore job.
-        if self._cores_requested is None:
-            core_num_seed = random.randint(0, 101)
-            if core_num_seed < 10:
-                self._cores_requested = 8  # 10% chance of requiring 8 cores.
-            else:
-                self._cores_requested = 1  # 90% chance of requiring 1 core.
-        return self._cores_requested
+        # 10% chance of requiring 8 cores.
+        # 90% chance of requiring 1 core.
+        return 8 if random.random() < 0.1 else 1
 
     def create_job(self):
         self._job_number += 1
