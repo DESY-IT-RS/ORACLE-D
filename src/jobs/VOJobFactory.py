@@ -14,7 +14,7 @@ from jobs.Jobs import Job
 
 
 class VOJobFactory:
-    def __init__(self, tag, RAM_per_core=1, cores_req=None):
+    def __init__(self, tag: str, RAM_per_core: int = 1, cores_req: int | None = None):
         self._tag = tag
         self._job_number = 0
         self._memory_required_GB_per_core = RAM_per_core
