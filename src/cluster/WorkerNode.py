@@ -17,7 +17,7 @@ class WorkerNode:
     def __init__(
         self,
         node_key: str = "",
-        node_number: int = 0,
+        node_number: int | None = 0,
         threads: int = 0,
         memory_gb: float = 0,
         idle_power: float = 0,
@@ -32,8 +32,9 @@ class WorkerNode:
         ----------
         node_key: str
             The node key for the simulated worker node.
-        node_number: int
-            The node number for the simulated worker node.
+        node_number: int | None
+            The node number for the simulated worker node. ``None`` for a single named
+            machine, whose hostname is then ``node_key`` itself.
         threads: int
             Number of threads the node has; usually equal to or double the number of cores. Defaults to ``2``.
         memory_gb: float
@@ -116,7 +117,13 @@ class WorkerNode:
         return self._cpu_model
 
     @property
+    def node_key(self):
+        return self._node_key
+
+    @property
     def hostname(self):
+        if self._node_number is None:
+            return self._node_key
         return f"{self._node_key}-{self._node_number + 1:03}"
 
     @property

@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from cluster.ClusterLoader import load_cluster_inventory
+from cluster.ClusterLoader import load_cluster_directory, load_cluster_inventory
 from cluster.WorkerNode import WorkerNode
 from jobs.Jobs import Job
 from jobs.VOJobFactory import (
@@ -51,7 +51,8 @@ REQUIRED_KEYS = {
         "savings_policy",
     ),
     "carbon_intensity": ("folder", "filename", "high_CI_threshold"),
-    "cluster": ("cluster_name", "inventory_csv", "frequency_csv", "strict"),
+    # Plus either inventory_csv and frequency_csv, or inventory_dir: see _check_cluster.
+    "cluster": ("cluster_name", "strict"),
     "jobs": ("initial_mix", "regular_incoming_mix"),
 }
 
@@ -254,14 +255,32 @@ def _check_jobs(section, result):
 
 def _check_cluster(section, jobs, result):
     verify_logger.info("Verifying cluster inventory and power profiles ...")
-    try:
-        load_cluster_inventory(
-            section["inventory_csv"],
-            section["frequency_csv"],
-            result,
-            cluster_name=section["cluster_name"],
-            strict=section["strict"],
+    csv_keys = [key for key in ("inventory_csv", "frequency_csv") if key in section]
+    from_dir = "inventory_dir" in section
+    if from_dir == bool(csv_keys) or (csv_keys and len(csv_keys) != 2):
+        result.fail(
+            "The cluster section needs either inventory_csv and frequency_csv, "
+            f"or inventory_dir; found {', '.join(csv_keys + ['inventory_dir'] * from_dir) or 'none'}."
         )
+        return
+
+    try:
+        if from_dir:
+            load_cluster_directory(
+                section["inventory_dir"],
+                result,
+                pattern=section.get("inventory_pattern", "*"),
+                group=section["cluster_name"],
+                strict=section["strict"],
+            )
+        else:
+            load_cluster_inventory(
+                section["inventory_csv"],
+                section["frequency_csv"],
+                result,
+                cluster_name=section["cluster_name"],
+                strict=section["strict"],
+            )
     except (KeyError, ValueError, OSError, UnicodeDecodeError, csv.Error) as exc:
         result.fail(f"The cluster files cannot be loaded: {type(exc).__name__}: {exc}")
         return
@@ -269,12 +288,22 @@ def _check_cluster(section, jobs, result):
     if not result.worker_nodes:
         result.fail(f"The cluster {section['cluster_name']} has no worker nodes...")
         return
-    verify_logger.info(f"Loaded cluster inventory from '{section['inventory_csv']}' .")
-    verify_logger.info(f"Loaded power profiles from '{section['frequency_csv']}' .")
-    result.succeed(
-        f"Cluster {section['cluster_name']!r} has {len(result.worker_nodes)} worker node(s) "
-        f"of {len(result.inventory)} type(s)."
-    )
+    if from_dir:
+        group = section["cluster_name"]
+        verify_logger.info(f"Loaded machine files from '{section['inventory_dir']}' .")
+        result.succeed(
+            f"The cluster has {len(result.worker_nodes)} worker node(s) "
+            f"({f'group {group!r}' if group is not None else 'all groups'})."
+        )
+    else:
+        verify_logger.info(
+            f"Loaded cluster inventory from '{section['inventory_csv']}' ."
+        )
+        verify_logger.info(f"Loaded power profiles from '{section['frequency_csv']}' .")
+        result.succeed(
+            f"Cluster {section['cluster_name']!r} has {len(result.worker_nodes)} worker node(s) "
+            f"of {len(result.inventory)} type(s)."
+        )
 
     # A queued job that fits no node blocks the head of the queue for the rest of the run.
     vos = {
