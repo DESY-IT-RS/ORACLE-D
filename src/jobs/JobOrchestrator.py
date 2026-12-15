@@ -5,31 +5,32 @@
 # For full detailed and legal information please read the LICENSE and NOTICE
 #    files in the main directory
 # ===========================================================================
-
+from cluster.Cluster import Cluster
 from jobs.VOJobFactory import (
     ATLASJobFactory,
     GridPPJobFactory,
     LHCbJobFactory,
     VOJobFactory,
 )
+from simulation.Time import SimulationTime
 from util import Logging
 
 logger = Logging.get_logger()
 
 
-class JobScheduler:
+class JobOrchestrator:
     def __init__(
         self,
-        simulation_time,
-        cluster_to_submit_jobs_to,
-        inital_job_mix=None,
-        regular_incoming_jobs=None,
+        simulation_time: SimulationTime,
+        cluster_to_submit_jobs_to: Cluster,
+        initial_job_mix: dict | None = None,
+        regular_incoming_jobs: list | None = None,
     ):
         self._simulation_time = simulation_time
         self._cluster = cluster_to_submit_jobs_to
 
         # Load in the job mixed
-        self._inital_job_mix = inital_job_mix
+        self._initial_job_mix = initial_job_mix
         self._regular_incoming_jobs = regular_incoming_jobs
 
         # Create the job factories
@@ -44,8 +45,8 @@ class JobScheduler:
 
         # Seed the cluster with initial jobs
         # Format for initial jobs is a dictionary of {'VO1':jobs, 'VO2':jobs, [...]}
-        if self._inital_job_mix is not None:
-            for VO, amount in self._inital_job_mix.items():
+        if self._initial_job_mix is not None:
+            for VO, amount in self._initial_job_mix.items():
                 if VO == "ATLAS":
                     for _ in range(amount):
                         self._cluster.submit_job(self._atlas_prod.create_job())

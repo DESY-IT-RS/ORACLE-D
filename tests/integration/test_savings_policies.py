@@ -4,9 +4,9 @@ import pytest
 
 
 def _policy_config(base_config, fixture_paths, savings_policy):
-    base_config["Simulation"]["simulation_length"] = 10800
-    base_config["Simulation"]["timestep"] = 1800
-    base_config["Simulation"]["savings_policy"] = savings_policy
+    base_config["simulation"]["simulation_length"] = 10800
+    base_config["simulation"]["timestep"] = 1800
+    base_config["simulation"]["savings_policy"] = savings_policy
     base_config["cluster"]["frequency_csv"] = str(fixture_paths.multifreq_frequency_csv)
     # medium logs the policy switches (EVENT) to simulation.log.
     base_config["output"]["verbosity"] = "medium"
@@ -63,9 +63,9 @@ def test_cd1721_triggers_when_no_update_lands_exactly_on_the_hour(
     # at the 17:30 update: 0.2 kWh for the first step, 0.1 kWh for the four
     # clocked-down steps.
     config = _policy_config(base_config, fixture_paths, "cd1721")
-    config["Simulation"]["desired_starttime"] = "2024-01-16 16:30"
-    config["Simulation"]["simulation_length"] = 14400
-    config["Simulation"]["timestep"] = 3600
+    config["simulation"]["desired_starttime"] = "2024-01-16 16:30"
+    config["simulation"]["simulation_length"] = 14400
+    config["simulation"]["timestep"] = 3600
     config["output"]["verbosity"] = "medium"
 
     run = run_simulation(config, "cd1721_offset")
@@ -86,8 +86,8 @@ def test_cd1721_clocks_down_only_once_with_small_timesteps(
     # which used to clock down twice (two frequency steps). Crossing 17:00
     # must fire exactly once: 12 steps at 200 W, then 13 steps at 100 W.
     config = _policy_config(base_config, fixture_paths, "cd1721")
-    config["Simulation"]["simulation_length"] = 7200
-    config["Simulation"]["timestep"] = 300
+    config["simulation"]["simulation_length"] = 7200
+    config["simulation"]["timestep"] = 300
     config["output"]["verbosity"] = "medium"
 
     run = run_simulation(config, "cd1721_small_steps")
@@ -110,9 +110,9 @@ def test_middaymaxcd_triggers_when_no_update_lands_in_the_minute_window(
     # minimum (80 W) and crossing 15:30 back to the maximum (200 W): 200 W for
     # the first step, 80 W for the four midday steps, 200 W for the last one.
     config = _policy_config(base_config, fixture_paths, "middaymaxcd")
-    config["Simulation"]["desired_starttime"] = "2024-01-16 10:45"
-    config["Simulation"]["simulation_length"] = 18000
-    config["Simulation"]["timestep"] = 3600
+    config["simulation"]["desired_starttime"] = "2024-01-16 10:45"
+    config["simulation"]["simulation_length"] = 18000
+    config["simulation"]["timestep"] = 3600
     config["output"]["verbosity"] = "high"
 
     run = run_simulation(config, "middaymaxcd_offset")

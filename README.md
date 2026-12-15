@@ -130,7 +130,7 @@ For example, a report generated in `--verify-only` mode with a misspelled saving
 Verification Summary:
 =====================
 ERRORS:
-  - Simulation.savings_policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast.
+  - Savings policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast.
 WARNINGS:
   - None
 PASSED:

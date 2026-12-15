@@ -46,7 +46,7 @@ CARBON_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S"
 MAX_CARBON_ROW_SPACING = timedelta(minutes=30)
 
 REQUIRED_KEYS = {
-    "Simulation": (
+    "simulation": (
         "desired_starttime",
         "simulation_length",
         "timestep",
@@ -145,7 +145,7 @@ def verify_config(config):
         return result
     result.succeed("All required config entries are present.")
 
-    _check_simulation(config["Simulation"], result)
+    _check_simulation(config["simulation"], result)
     _check_jobs(config["jobs"], result)
     _check_cluster(config["cluster"], config["jobs"], result)
     _check_carbon_data(config["carbon_intensity"], result)
@@ -222,7 +222,7 @@ def _check_simulation(config: dict, result: VerificationResult):
     # Cluster matches policies by substring, so a typo would silently run as 'none'.
     if config["savings_policy"] not in VALID_SAVINGS_POLICIES:
         result.fail(
-            f"Simulation.savings_policy {config['savings_policy']!r} is not one of "
+            f"Savings policy {config['savings_policy']!r} is not one of "
             f"{', '.join(VALID_SAVINGS_POLICIES)}."
         )
     else:

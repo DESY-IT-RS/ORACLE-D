@@ -59,7 +59,7 @@ def test_quarter_hour_carbon_data_is_accepted(base_config, tmp_path):
 
 
 def test_clock_time_start_is_resolved_once(base_config):
-    base_config["Simulation"]["desired_starttime"] = None
+    base_config["simulation"]["desired_starttime"] = None
 
     expected_start = datetime.now().replace(second=0, microsecond=0)
     result = verify_config(base_config)
@@ -76,20 +76,20 @@ def test_clock_time_start_is_resolved_once(base_config):
 
 def test_missing_entries_are_listed_together(base_config):
     del base_config["jobs"]
-    del base_config["Simulation"]["timestep"]
+    del base_config["simulation"]["timestep"]
 
     result = verify_config(base_config)
 
-    _assert_error(result, "Simulation.timestep", "jobs.initial_mix")
+    _assert_error(result, "simulation.timestep", "jobs.initial_mix")
 
 
 @pytest.mark.parametrize(
     "section, key, value, fragment",
     [
-        ("Simulation", "timestep", 0, "Simulation timestep"),
-        ("Simulation", "simulation_length", 3600.5, "Simulation length"),
-        ("Simulation", "desired_starttime", "16.01.2024 16:00", "desired_starttime"),
-        ("Simulation", "savings_policy", "None", "Simulation.savings_policy"),
+        ("simulation", "timestep", 0, "Simulation timestep"),
+        ("simulation", "simulation_length", 3600.5, "Simulation length"),
+        ("simulation", "desired_starttime", "16.01.2024 16:00", "desired_starttime"),
+        ("simulation", "savings_policy", "None", "Savings policy"),
         ("carbon_intensity", "high_CI_threshold", "400", "high_CI_threshold"),
         ("jobs", "initial_mix", {"GridPP": -1}, "jobs.initial_mix"),
     ],
@@ -108,15 +108,15 @@ def test_regular_incoming_jobs_need_a_positive_incoming_timestep(base_config):
 
 
 def test_all_problems_are_reported_together(base_config):
-    base_config["Simulation"]["savings_policy"] = "sometimes"
+    base_config["simulation"]["savings_policy"] = "sometimes"
     base_config["carbon_intensity"]["filename"] = "missing.csv"
     base_config["cluster"]["cluster_name"] = "NOPE"
 
     result = verify_config(base_config)
 
     assert len(result.errors) == 3
-    _assert_error(result, "savings_policy")
-    _assert_error(result, "carbon_intensity file cannot be read")
+    _assert_error(result, "Savings policy")
+    _assert_error(result, "carbon intensity file cannot be read")
     _assert_error(result, "The cluster NOPE has no worker nodes")
 
 
@@ -149,7 +149,7 @@ def test_jobs_that_fit_no_node_are_an_error(base_config, vo, cores, memory):
 
 
 def test_start_before_the_carbon_file_is_an_error(base_config):
-    base_config["Simulation"]["desired_starttime"] = "2024-01-15 16:00"
+    base_config["simulation"]["desired_starttime"] = "2024-01-15 16:00"
 
     _assert_error(
         verify_config(base_config), "no row for the start segment 2024-01-15 16:00"
@@ -240,7 +240,7 @@ def test_every_check_of_a_valid_config_reports_a_success(base_config):
     assert "Simulation timestep: 18000 s." == result.passed[2]
     assert "Simulation length: 21600 s." == result.passed[3]
     assert "Simulation end:\t\t2024-01-17 02:00" == result.passed[4]
-    assert "Simulation.savings_policy: 'none'." == result.passed[5]
+    assert "Savings policy: 'none'." == result.passed[5]
     assert "initial_mix: {'GridPP': 1}." == result.passed[6]
     assert "regular_incoming_mix: none." == result.passed[7]
     assert "Cluster 'TEST' has 1 worker node(s) of 1 type(s)." == result.passed[8]
@@ -265,7 +265,7 @@ def test_every_check_of_a_valid_config_reports_a_success(base_config):
 
 
 def test_failed_check_replaces_its_success(base_config):
-    base_config["Simulation"]["savings_policy"] = "sometimes"
+    base_config["simulation"]["savings_policy"] = "sometimes"
 
     result = verify_config(base_config)
 
@@ -273,7 +273,7 @@ def test_failed_check_replaces_its_success(base_config):
     assert 1 == len(result.errors)
     assert not any("savings_policy" in m for m in result.passed)
     assert (
-        "Simulation.savings_policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast."
+        "Savings policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast."
         == result.errors[0]
     )
 

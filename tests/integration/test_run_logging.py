@@ -32,7 +32,7 @@ def test_frequency_change_is_logged_once_for_the_whole_cluster(
 ):
     # The minimal node has a single frequency, so cdcd cannot clock it down: one
     # line for the cluster instead of one per node and step.
-    base_config["Simulation"]["savings_policy"] = "cdcd"
+    base_config["simulation"]["savings_policy"] = "cdcd"
     base_config["output"]["verbosity"] = "medium"
 
     run = run_simulation(base_config, "already_at_limit")

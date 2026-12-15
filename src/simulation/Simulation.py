@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 from cluster.Cluster import Cluster
 from datalogger.DataLogger import DataLogger
-from jobs.JobScheduler import JobScheduler
+from jobs.JobOrchestrator import JobOrchestrator
 from simulation.Time import SimulationTime
 from util import Logging
 from util.Verification import VerificationResult
@@ -23,7 +23,7 @@ class Simulation:
     def __init__(self, config, verified_params: VerificationResult):
 
         self.desiredStartTime = config[
-            "Simulation"
+            "simulation"
         ][
             "desired_starttime"
         ]  # STEVE '2018-01-01 00:30' : Starts at the simulation at a set time can be set to any time you wish in the format '2024-01-12 15:00'
@@ -85,12 +85,12 @@ class Simulation:
             verified_params.inventory,
             verified_params.worker_nodes,
             self._CIntendata,
-            config["Simulation"]["savings_policy"],
+            config["simulation"]["savings_policy"],
             self.CIThresholdValue,
         )  # Starting DESY
 
         self._peaktime_str = None
-        if "middaymaxcd" in config["Simulation"]["savings_policy"]:
+        if "middaymaxcd" in config["simulation"]["savings_policy"]:
             self._peaktime_str = "11:30-15:30"
         else:
             self._peaktime_str = "17:00-21:00"
@@ -120,7 +120,7 @@ class Simulation:
                 ]
             ]
 
-        self._jobScheduler = JobScheduler(
+        self._job_orchestrator = JobOrchestrator(
             self._simulation_time,
             self._cluster,
             config["jobs"]["initial_mix"],
@@ -135,13 +135,13 @@ class Simulation:
 
     def _get_simulation_parameters(self, carbon_data_path, carbon_data_file):
         regular_jobs = []
-        if self._jobScheduler._regular_incoming_jobs:
+        if self._job_orchestrator._regular_incoming_jobs:
             regular_jobs = [
                 {
                     "job_mix": job_mix,
                     "incoming_timestep_seconds": secs,
                 }
-                for job_mix, secs in self._jobScheduler._regular_incoming_jobs
+                for job_mix, secs in self._job_orchestrator._regular_incoming_jobs
             ]
 
         return {
@@ -166,7 +166,7 @@ class Simulation:
                 "worker_node_inventory": self._cluster._worker_node_inventory,
             },
             "jobs": {
-                "initial": self._jobScheduler._inital_job_mix,
+                "initial": self._job_orchestrator._initial_job_mix,
                 "regular_incoming": regular_jobs,
             },
         }
@@ -195,7 +195,7 @@ class Simulation:
             )  # Simulated Time
 
             # Update the state of the scheduler
-            self._jobScheduler.update()
+            self._job_orchestrator.update()
 
             # Update the state of the cluster
             self._cluster.update()
