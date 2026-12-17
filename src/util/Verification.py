@@ -227,7 +227,7 @@ def _check_simulation(config: dict, result: VerificationResult):
         )
     else:
         result.savings_policy = config["savings_policy"]
-        result.succeed(f"Simulation.savings_policy: {config['savings_policy']!r}.")
+        result.succeed(f"Savings policy: {config['savings_policy']!r}.")
 
 
 def _check_jobs(config: dict, result: VerificationResult):
@@ -340,7 +340,7 @@ def _check_carbon_data(config: dict, result: VerificationResult):
     try:
         content = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
-        result.fail(f"The carbon_intensity file cannot be read: {exc}")
+        result.fail(f"The carbon intensity file cannot be read: {exc}")
         return
 
     csv_reader = csv.reader(StringIO(content))
