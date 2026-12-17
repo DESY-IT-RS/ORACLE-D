@@ -1,3 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
+#                     and the University of Glasgow
+# For more information about rights and fair use please refer to src/Main.py.
+# For full detailed and legal information please read the LICENSE and NOTICE
+#    files in the main directory
+# ===========================================================================
+
 def test_low_verbosity_logs_the_lifecycle_and_summary_only(run_simulation, base_config):
     run = run_simulation(base_config, "verbosity_low")
 
