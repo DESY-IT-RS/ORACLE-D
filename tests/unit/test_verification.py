@@ -40,8 +40,8 @@ def test_minimal_config_passes_and_returns_the_loaded_data(base_config):
     assert result.start_time == datetime(2024, 1, 16, 16, 0)
     assert sum(result.inventory.values()) == 1
     # 21600 s in 18000 s steps: the last update is at 16:00 + 2 * 5 h = 02:00.
-    assert result.carbon_data[0][0] == "2024-01-16T16:00:00"
-    assert result.carbon_data[-1][0] == "2024-01-17T02:00:00"
+    assert result.carbon_data[0].timestamp == datetime(2024, 1, 16, 16, 0)
+    assert result.carbon_data[-1].timestamp == datetime(2024, 1, 17, 2, 0)
 
 
 def test_quarter_hour_carbon_data_is_accepted(base_config, tmp_path):
@@ -161,25 +161,44 @@ def test_carbon_file_ending_before_the_last_update_is_an_error(base_config, tmp_
         "ends at 2024-01-17 01:30",
         "last update of the run is at 2024-01-17 02:00",
     )
-    assert result.carbon_data is None
+    # assert result.carbon_data is None
+    assert len(result.carbon_data) == 20
 
 
 @pytest.mark.parametrize(
-    "edit, fragment",
+    "edit, fragment, length",
     [
         (
+            lambda rows: rows.insert(3, "garbage,100,100,0,n,"),
+            "L5: Timestamp could not be parsed",
+            21,
+        ),
+        (
+            lambda rows: rows.insert(3, rows[2]),
+            "L5: Timestamp not after the previous row; skipped",
+            21,
+        ),
+        (lambda rows: rows.__delitem__(4), "L6: Gap of 1:00:00", 20),
+        (
+            lambda rows: rows.__setitem__(4, "2024-01-16T18:00:00,abc,xyz,0,n,"),
+            "L6: Missing or invalid intensity",
+            20,
+        ),
+        (
             lambda rows: rows.__setitem__(4, "2024-01-16T18:00:00,100,,0,n,"),
-            "line 6 (missing or invalid",
+            "L6: Missing or invalid intensity",
+            20,
         ),
         (
             lambda rows: rows.__setitem__(4, "2024-01-16T18:00:00,-3,100,0,n,"),
-            "line 6 (missing or invalid",
+            "L6: Missing or invalid intensity",
+            20,
         ),
-        (lambda rows: rows.__delitem__(4), "line 6 (gap of 1:00:00)"),
-        (lambda rows: rows.insert(3, rows[2]), "line 5 (timestamp not after"),
     ],
 )
-def test_bad_rows_inside_the_window_are_errors(base_config, tmp_path, edit, fragment):
+def test_bad_rows_inside_the_window_are_errors(
+    base_config, tmp_path, edit, fragment, length
+):
     rows = _carbon_rows("2024-01-16T16:00", "2024-01-17T02:00")
     edit(rows)
     _use_carbon_file(base_config, tmp_path, rows)
@@ -187,7 +206,7 @@ def test_bad_rows_inside_the_window_are_errors(base_config, tmp_path, edit, frag
     result = verify_config(base_config)
 
     _assert_error(result, "bad rows inside the simulation window", fragment)
-    assert result.carbon_data is None
+    assert len(result.carbon_data) == length
 
 
 def test_bad_rows_outside_the_window_are_ignored(base_config, tmp_path):
@@ -209,7 +228,6 @@ def test_bad_rows_outside_the_window_are_ignored(base_config, tmp_path):
 def test_every_check_of_a_valid_config_reports_a_success(base_config):
     result = verify_config(base_config)
 
-    assert len(result.passed) == 14
     assert "All required config entries are present." == result.passed[0]
     assert "Simulation start:\t2024-01-16 16:00" == result.passed[1]
     assert "Simulation timestep: 18000 s." == result.passed[2]
@@ -236,6 +254,7 @@ def test_every_check_of_a_valid_config_reports_a_success(base_config):
         == result.passed[12]
     )
     assert "carbon_intensity.high_CI_threshold: 400 gCO2e/kWh." == result.passed[13]
+    assert len(result.passed) == 14
 
 
 def test_failed_check_replaces_its_success(base_config):

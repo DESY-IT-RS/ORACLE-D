@@ -22,6 +22,7 @@ import math
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from io import StringIO
 from pathlib import Path
 
 from cluster.ClusterLoader import load_cluster_directory, load_cluster_inventory
@@ -77,6 +78,13 @@ LARGEST_GENERIC_JOB = (8, VOJobFactory("")._memory_required_GB_per_core)
 
 
 @dataclass
+class CarbonRecord:
+    timestamp: datetime
+    forecast: float
+    actual: float
+
+
+@dataclass
 class VerificationResult:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -88,7 +96,7 @@ class VerificationResult:
     timestep: int = 600  # 10 minutes
     inventory: dict[str, int] = field(default_factory=dict)
     worker_nodes: list[WorkerNode] = field(default_factory=list)
-    carbon_data: list[list[str]] | None = None
+    carbon_data: list[CarbonRecord] = field(default_factory=list)
 
     @property
     def ok(self):
@@ -111,7 +119,7 @@ def _is_count(value, minimum):
     return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
 
 
-def _parse_float(raw):
+def _parse_float(raw: str) -> float | None:
     try:
         value = float(raw)
     except (TypeError, ValueError):
@@ -145,8 +153,7 @@ def verify_config(config, now=None):
     _check_simulation(config["Simulation"], now, result)
     _check_jobs(config["jobs"], result)
     _check_cluster(config["cluster"], config["jobs"], result)
-    if result.start_time is not None and result.end_time is not None:
-        _check_carbon_data(config["carbon_intensity"], result)
+    _check_carbon_data(config["carbon_intensity"], result)
 
     threshold = config["carbon_intensity"]["high_CI_threshold"]
     if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
@@ -179,11 +186,9 @@ def report(result, show_summary=False):
             verify_logger.info(f"{category}:\n{content}")
 
 
-def _check_simulation(section, now, result):
+def _check_simulation(section, now, result: VerificationResult):
     """Check the Simulation interval parameters."""
     verify_logger.info("Verifying simulation time interval...")
-    # Default start; same rounding as SimulationTime.set_to_current_time().
-    start = (now or datetime.now()).replace(second=0, microsecond=0)
     raw_start = section["desired_starttime"]
     # Default start; same rounding as SimulationTime.set_to_current_time().
     start = (now or datetime.now()).replace(second=0, microsecond=0)
@@ -229,7 +234,7 @@ def _check_simulation(section, now, result):
         result.succeed(f"Simulation.savings_policy: {section['savings_policy']!r}.")
 
 
-def _check_jobs(section, result):
+def _check_jobs(section, result: VerificationResult):
     verify_logger.info("Verifying jobs config...")
     for key in ("initial_mix", "regular_incoming_mix"):
         mix = section[key]
@@ -253,7 +258,7 @@ def _check_jobs(section, result):
         result.succeed(f"jobs.incoming_timestep: {incoming} s.")
 
 
-def _check_cluster(section, jobs, result):
+def _check_cluster(section, jobs, result: VerificationResult):
     verify_logger.info("Verifying cluster inventory and power profiles ...")
     csv_keys = [key for key in ("inventory_csv", "frequency_csv") if key in section]
     from_dir = "inventory_dir" in section
@@ -337,73 +342,80 @@ def _check_carbon_data(section, result: VerificationResult):
     verify_logger.info("Verifying carbon intensity data ...")
     path = Path(os.path.join(section["folder"], section["filename"]))
     try:
-        lines = path.read_text(encoding="utf-8-sig").splitlines()
+        content = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         result.fail(f"The carbon_intensity file cannot be read: {exc}")
         return
-    verify_logger.info(f"Loaded carbon intensity data from '{path}'.")
 
+    csv_reader = csv.reader(StringIO(content))
+    next(csv_reader)  # skip header
     start_segment = SimulationTime.find_hh_segment(result.start_time)
-    rows = []
     bad_lines = []
-    rows_end = None  # Timestamp of the last accepted row.
-    for line_number, line in enumerate(lines[1:], start=2):
-        if not line.strip():
-            continue
-        fields = line.split(",")
+    rows_end = start_segment  # Will keep timestamp of the last accepted row.
+
+    for line_number, fields in enumerate(csv_reader, start=2):
+        if not any(entry.strip() for entry in fields):
+            continue  # if this line has no entry
+        # Parse timestamp
         try:
             timestamp = datetime.strptime(fields[0].strip(), CARBON_TIMESTAMP_FORMAT)
-        except ValueError:
-            timestamp = None
-        if not rows:
+        except (ValueError, IndexError):
+            # If the timestamp is missing or invalid, this row is useless.
+            bad_lines.append(f"L{line_number}: Timestamp could not be parsed.")
+            continue  # No timestamp, next line
+        # Check for the row to start reading entries from
+        if not result.carbon_data:
             if timestamp != start_segment:
                 continue
-        elif timestamp is None or timestamp <= rows_end:
-            bad_lines.append(f"{line_number} (timestamp not after the previous row)")
+        # Check chronological order; discard if false
+        elif timestamp <= rows_end:
+            bad_lines.append(
+                f"L{line_number}: Timestamp not after the previous row; skipped"
+            )
             continue
+        # Check spacing between entries; do not discard
         elif timestamp - rows_end > MAX_CARBON_ROW_SPACING:
             # A gap would silently stretch the previous intensity over the missing time.
-            bad_lines.append(f"{line_number} (gap of {timestamp - rows_end})")
+            bad_lines.append(f"L{line_number}: Gap of {timestamp - rows_end}")
 
         # Columns 1 and 2 are the forecast and the actual intensity in gCO2e/kWh.
         values = [_parse_float(value) for value in fields[1:3]]
         if len(values) < 2 or any(value is None or value < 0 for value in values):
-            bad_lines.append(f"{line_number} (missing or invalid intensity)")
-        rows.append(fields)
+            bad_lines.append(f"L{line_number}: Missing or invalid intensity")
+            continue
+        result.carbon_data.append(CarbonRecord(timestamp, *values))
+        if timestamp == start_segment:
+            result.succeed(
+                f"The carbon_intensity file has a row for the start segment "
+                f"{start_segment:%Y-%m-%d %H:%M}."
+            )
         rows_end = timestamp
         if timestamp >= result.end_time:
             break
 
-    covered = bool(rows) and rows_end >= result.end_time
-    if not rows:
+    if not result.carbon_data:
         result.fail(
             f"The carbon_intensity file '{path}' has no row for the start segment "
             f"{start_segment:%Y-%m-%d %H:%M}."
         )
-    else:
-        result.succeed(
-            f"The carbon_intensity file has a row for the start segment "
-            f"{start_segment:%Y-%m-%d %H:%M}."
-        )
-        if not covered:
-            result.fail(
-                f"The carbon_intensity file '{path}' ends at {rows_end:%Y-%m-%d %H:%M}, but "
-                f"the last update of the run is at {result.end_time:%Y-%m-%d %H:%M}."
-            )
-        else:
-            result.succeed(
-                f"The carbon_intensity file covers the run up to its last update at "
-                f"{result.end_time:%Y-%m-%d %H:%M}."
-            )
+        return
     if bad_lines:
         more = f" and {len(bad_lines) - 5} more" if len(bad_lines) > 5 else ""
         result.fail(
             f"The carbon_intensity file '{path}' has bad rows inside the simulation window: "
-            f"line {', '.join(bad_lines[:5])}{more}."
+            f" {', '.join(bad_lines[:5])}{more}."
         )
-    elif rows:
-        result.succeed(
-            f"All {len(rows)} carbon_intensity rows inside the simulation window are valid."
+    if rows_end < result.end_time:
+        result.fail(
+            f"The carbon_intensity file '{path}' ends at {rows_end:%Y-%m-%d %H:%M}, but "
+            f"the last update of the run is at {result.end_time:%Y-%m-%d %H:%M}."
         )
-    if covered and not bad_lines:
-        result.carbon_data = rows
+        return
+    result.succeed(
+        f"The carbon_intensity file covers the run up to its last update at "
+        f"{result.end_time:%Y-%m-%d %H:%M}."
+    )
+    result.succeed(
+        f"All {len(result.carbon_data)} carbon_intensity rows inside the simulation window are valid."
+    )
+    verify_logger.info(f"Loaded carbon intensity data from '{path}'.")

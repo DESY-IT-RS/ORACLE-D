@@ -8,11 +8,11 @@
 
 from collections import deque
 from datetime import datetime, timedelta
-from typing import Any
 
 from cluster.WorkerNode import *
 from jobs.Jobs import Job
 from util import Logging
+from util.Verification import CarbonRecord
 
 root_logger = Logging.get_logger()
 sim_logger = Logging.get_sim_logger()
@@ -21,10 +21,10 @@ sim_logger = Logging.get_sim_logger()
 class Cluster:
     def __init__(
         self,
-        simulation_time: "SimulationTime",
+        simulation_time: SimulationTime,
         worker_node_inventory: dict[str, int],
         worker_nodes: list[WorkerNode],
-        carbon_intensity_data: list[Any],
+        carbon_intensity_data: list[CarbonRecord],
         es_gimmick: str,
         carbon_intensity_threshold: int = 200,
     ):
@@ -179,8 +179,9 @@ class Cluster:
         # Compares the simulation time wrt the time in the hh segment and moves a pointer to the correct hh segment carbon usage.
         # A timestep can span several segments, so catch up as far as needed. The start-up verification
         # guarantees a row at or after the last update, so the next segment always exists.
-        while self._simulation_time.get_current_datetime() > datetime.strptime(
-            self._carbondata[self._cditerant + 1][0], "%Y-%m-%dT%H:%M:%S"
+        while (
+            self._simulation_time.get_current_datetime()
+            > self._carbondata[self._cditerant + 1].timestamp
         ):
             self._cditerant += 1
 
@@ -243,27 +244,27 @@ class Cluster:
 
             if (
                 self._in_clkdown == False
-                and float(self._carbondata[next_segment][1])
+                and float(self._carbondata[next_segment].forecast)
                 > self._CIThresholdValue + 5
             ):
                 sim_logger.info(
                     "%s: forecast %s gCO2e/kWh for the next segment is above the threshold, "
                     "clocking down at the next timestep",
                     now,
-                    self._carbondata[next_segment][1],
+                    self._carbondata[next_segment].forecast,
                 )
                 self._anticipate_clkdown = True
 
             if (
                 self._in_clkdown == True
-                and float(self._carbondata[next_segment][1])
+                and float(self._carbondata[next_segment].forecast)
                 < self._CIThresholdValue - 5
             ):
                 sim_logger.info(
                     "%s: forecast %s gCO2e/kWh for the next segment is below the threshold, "
                     "clocking up at the next timestep",
                     now,
-                    self._carbondata[next_segment][1],
+                    self._carbondata[next_segment].forecast,
                 )
                 self._anticipate_clockup = True
 
@@ -276,7 +277,7 @@ class Cluster:
             )  # Outputs the amount of power used by machines in a timestep in kWh.
 
         self._timestep_carbon_consumed = float(
-            self._carbondata[self._cditerant][2]
+            self._carbondata[self._cditerant].actual
         )  # Read in the carbon intensity of the grid at the timestep you are on.
         self._timestep_occupancy = self.cluster_occupancy()
 
