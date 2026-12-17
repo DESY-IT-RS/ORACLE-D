@@ -308,7 +308,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ## Contributors
-Dwayne Spiteri, Gordon Stewart, Konrad Kockler and Harsha Kumar
+Dwayne Spiteri, Gordon Stewart, Konrad Kockler and Kumar Harsha
 
 
 ## Acknowledgements
