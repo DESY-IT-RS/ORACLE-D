@@ -1,3 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2023-2026 Deutsches Elektronen Synchrotron DESY
+#                     and the University of Glasgow
+# For more information about rights and fair use please refer to src/Main.py.
+# For full detailed and legal information please read the LICENSE and NOTICE
+#    files in the main directory
+# ===========================================================================
+
+
 def test_main_runs_with_explicit_config_and_writes_run_directory(completed_run):
     assert completed_run.result.returncode == 0, (
         completed_run.result.stdout + completed_run.result.stderr
