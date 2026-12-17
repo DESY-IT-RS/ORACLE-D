@@ -6,6 +6,7 @@
 #    files in the main directory
 # ===========================================================================
 
+
 def test_low_verbosity_logs_the_lifecycle_and_summary_only(run_simulation, base_config):
     run = run_simulation(base_config, "verbosity_low")
 
