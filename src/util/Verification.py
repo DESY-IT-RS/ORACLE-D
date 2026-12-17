@@ -181,7 +181,7 @@ def report(result, show_summary=False):
             verify_logger.info(f"{category}:\n{content}")
 
 
-def _check_simulation(config, result: VerificationResult):
+def _check_simulation(config: dict, result: VerificationResult):
     """Check the Simulation interval parameters."""
     verify_logger.info("Verifying simulation time interval...")
     raw_start = config["desired_starttime"]
@@ -230,10 +230,10 @@ def _check_simulation(config, result: VerificationResult):
         result.succeed(f"Simulation.savings_policy: {config['savings_policy']!r}.")
 
 
-def _check_jobs(section, result: VerificationResult):
+def _check_jobs(config: dict, result: VerificationResult):
     verify_logger.info("Verifying jobs config...")
     for key in ("initial_mix", "regular_incoming_mix"):
-        mix = section[key]
+        mix = config[key]
         if not isinstance(mix, dict) or not all(
             _is_count(count, 0) for count in mix.values()
         ):
@@ -242,8 +242,8 @@ def _check_jobs(section, result: VerificationResult):
             )
         else:
             result.succeed(f"{key}: {mix or 'none'}.")
-    incoming = section.get("incoming_timestep")
-    if not section["regular_incoming_mix"]:
+    incoming = config.get("incoming_timestep")
+    if not config["regular_incoming_mix"]:
         return
     if not _is_count(incoming, 1):
         result.fail(
@@ -254,10 +254,10 @@ def _check_jobs(section, result: VerificationResult):
         result.succeed(f"jobs.incoming_timestep: {incoming} s.")
 
 
-def _check_cluster(section, jobs, result: VerificationResult):
+def _check_cluster(config: dict, jobs, result: VerificationResult):
     verify_logger.info("Verifying cluster inventory and power profiles ...")
-    csv_keys = [key for key in ("inventory_csv", "frequency_csv") if key in section]
-    from_dir = "inventory_dir" in section
+    csv_keys = [key for key in ("inventory_csv", "frequency_csv") if key in config]
+    from_dir = "inventory_dir" in config
     if from_dir == bool(csv_keys) or (csv_keys and len(csv_keys) != 2):
         result.fail(
             "The cluster section needs either inventory_csv and frequency_csv, "
@@ -268,41 +268,41 @@ def _check_cluster(section, jobs, result: VerificationResult):
     try:
         if from_dir:
             load_cluster_directory(
-                section["inventory_dir"],
+                config["inventory_dir"],
                 result,
-                pattern=section.get("inventory_pattern", "*"),
-                group=section["cluster_name"],
-                strict=section["strict"],
+                pattern=config.get("inventory_pattern", "*"),
+                group=config["cluster_name"],
+                strict=config["strict"],
             )
         else:
             load_cluster_inventory(
-                section["inventory_csv"],
-                section["frequency_csv"],
+                config["inventory_csv"],
+                config["frequency_csv"],
                 result,
-                cluster_name=section["cluster_name"],
-                strict=section["strict"],
+                cluster_name=config["cluster_name"],
+                strict=config["strict"],
             )
     except (KeyError, ValueError, OSError, UnicodeDecodeError, csv.Error) as exc:
         result.fail(f"The cluster files cannot be loaded: {type(exc).__name__}: {exc}")
         return
 
     if not result.worker_nodes:
-        result.fail(f"The cluster {section['cluster_name']} has no worker nodes...")
+        result.fail(f"The cluster {config['cluster_name']} has no worker nodes...")
         return
     if from_dir:
-        group = section["cluster_name"]
-        verify_logger.info(f"Loaded machine files from '{section['inventory_dir']}' .")
+        group = config["cluster_name"]
+        verify_logger.info(f"Loaded machine files from '{config['inventory_dir']}' .")
         result.succeed(
             f"The cluster has {len(result.worker_nodes)} worker node(s) "
             f"({f'group {group!r}' if group is not None else 'all groups'})."
         )
     else:
         verify_logger.info(
-            f"Loaded cluster inventory from '{section['inventory_csv']}' ."
+            f"Loaded cluster inventory from '{config['inventory_csv']}' ."
         )
-        verify_logger.info(f"Loaded power profiles from '{section['frequency_csv']}' .")
+        verify_logger.info(f"Loaded power profiles from '{config['frequency_csv']}' .")
         result.succeed(
-            f"Cluster {section['cluster_name']!r} has {len(result.worker_nodes)} worker node(s) "
+            f"Cluster {config['cluster_name']!r} has {len(result.worker_nodes)} worker node(s) "
             f"of {len(result.inventory)} type(s)."
         )
 
@@ -333,10 +333,10 @@ def _check_cluster(section, jobs, result: VerificationResult):
             )
 
 
-def _check_carbon_data(section, result: VerificationResult):
+def _check_carbon_data(config: dict, result: VerificationResult):
     """Load the rows from the start segment to the first row at or after the last update."""
     verify_logger.info("Verifying carbon intensity data ...")
-    path = Path(os.path.join(section["folder"], section["filename"]))
+    path = Path(os.path.join(config["folder"], config["filename"]))
     try:
         content = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
