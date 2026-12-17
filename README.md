@@ -310,10 +310,6 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
-## Contributions
-If you would like to contribute please see [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
-
-
 ## Acknowledgements
 The measurements used here to catagorise the different types of server come from running the [HEPScore23 benchmark](https://w3.hepix.org/benchmarking/how_to_run_HS23.html) on compute nodes.  For the server examples used in ORACLE-D these were taken by **Emanuele Simili** at the University of Glasgow in February 2024 and **Jan Hartmann** at DESY in May of 2025.
 
@@ -324,6 +320,7 @@ Parts of the testing suite were written with the help of codex.
 This code was partially written for the RF2.0 project that has received funding from the European Union’s Horizon Europe research and innovation programme under grant agreement No. 101131850 and from the Swiss State Secretariat for Education Research and Innovation (SERI). 
 
 ## Contributors ✨
+If you would like to contribute please see [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
 
 Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/en/reference/emoji-key/)):
 
@@ -333,9 +330,9 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/e
 <table>
   <tbody>
     <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Spitfire-Frozone"><img src="https://avatars.githubusercontent.com/u/32444233?v=4&size=100" width="100px" height="100px" alt="Dwayne I.P.L. Spiteri"/><br /><sub><b>Dwayne I.P.L. Spiteri</b></sub></a><br /><a href="https://github.com/DESY-IT-RS/ORACLE-D/commits?author=Spitfire-Frozone" title="Documentation">📖</a> <a href="#infra-Spitfire-Frozone" title="Infrastructure (Hosting, Build-Tools, etc)">🚇</a> <a href="https://github.com/DESY-IT-RS/ORACLE-D/commits?author=Spitfire-Frozone" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/hkumar6"><img src="https://avatars.githubusercontent.com/u/3909413?v=4&size=100" width="100px" height="100px" alt="Harsha"/><br /><sub><b>Harsha</b></sub></a><br /><a href="https://github.com/DESY-IT-RS/ORACLE-D/commits?author=hkumar6" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/KKockler"><img src="https://avatars.githubusercontent.com/u/150271640?v=4&size=100" width="100px" height="100px" alt="Konrad Kockler"/><br /><sub><b>Konrad Kockler</b></sub></a><br /><a href="https://github.com/DESY-IT-RS/ORACLE-D/commits?author=KKockler" title="Tests">⚠️</a> <a href="https://github.com/DESY-IT-RS/ORACLE-D/commits?author=KKockler" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Spitfire-Frozone"><img src="https://avatars.githubusercontent.com/u/32444233?v=4&size=100" width="100px" height="100px" alt="Dwayne I.P.L. Spiteri"/><br /><sub><b>Dwayne I.P.L. Spiteri</b></sub></a><br /><a href="https://github.com/DESY-IT-RS/ORACLE-D/commits?author=Spitfire-Frozone" title="Documentation">📖</a> <a href="#infra-Spitfire-Frozone" title="Infrastructure (Hosting, Build-Tools, etc)">🚇</a> <a href="https://github.com/DESY-IT-RS/ORACLE-D/commits?author=Spitfire-Frozone" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>
