@@ -1,0 +1,27 @@
+{
+  "files": [
+    "README.md"
+  ],
+  "imageSize": 100,
+  "commit": false,
+  "commitType": "docs",
+  "commitConvention": "angular",
+  "contributors": [
+    {
+      "login": "Spitfire-Frozone",
+      "name": "Dwayne I.P.L. Spiteri",
+      "avatar_url": "https://avatars.githubusercontent.com/u/32444233?v=4",
+      "profile": "https://github.com/Spitfire-Frozone",
+      "contributions": [
+        "doc",
+        "infra"
+      ]
+    }
+  ],
+  "contributorsPerLine": 7,
+  "skipCi": true,
+  "repoType": "github",
+  "repoHost": "https://github.com",
+  "projectName": "ORACLE-D",
+  "projectOwner": "DESY-IT-RS"
+}
