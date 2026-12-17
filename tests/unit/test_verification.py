@@ -28,6 +28,12 @@ def _assert_error(result, *fragments):
     )
 
 
+def _assert_warning(result, *fragments):
+    assert any(all(f in error for f in fragments) for error in result.warnings), (
+        f"no warning containing {fragments}: {result.warnings}"
+    )
+
+
 # ---------------------------------------------------------------------------
 #   Valid configs and the loaded data
 # ---------------------------------------------------------------------------
@@ -55,10 +61,12 @@ def test_quarter_hour_carbon_data_is_accepted(base_config, tmp_path):
 def test_clock_time_start_is_resolved_once(base_config):
     base_config["Simulation"]["desired_starttime"] = None
 
-    result = verify_config(base_config, now=datetime(2024, 1, 16, 16, 7, 42))
+    expected_start = datetime.now().replace(second=0, microsecond=0)
+    result = verify_config(base_config)
 
-    assert result.ok, result.errors
-    assert result.start_time == datetime(2024, 1, 16, 16, 7)
+    assert result.start_time == expected_start
+    # There is no carbon data for this start time
+    assert 1 == len(result.errors)
 
 
 # ---------------------------------------------------------------------------
@@ -148,65 +156,64 @@ def test_start_before_the_carbon_file_is_an_error(base_config):
     )
 
 
-def test_carbon_file_ending_before_the_last_update_is_an_error(base_config, tmp_path):
+def test_carbon_file_ending_before_the_last_update_is_okay(base_config, tmp_path):
     # The window nominally ends at 22:00, but the second 5 h step runs the last update at 02:00.
+    # A 5h time gap is not recommended for simulation, but is here to verify carbon data.
     _use_carbon_file(
         base_config, tmp_path, _carbon_rows("2024-01-16T16:00", "2024-01-17T01:30")
     )
 
     result = verify_config(base_config)
 
-    _assert_error(
-        result,
-        "ends at 2024-01-17 01:30",
-        "last update of the run is at 2024-01-17 02:00",
-    )
-    # assert result.carbon_data is None
     assert len(result.carbon_data) == 20
 
 
 @pytest.mark.parametrize(
-    "edit, fragment, length",
+    "edit, fragment",
     [
         (
             lambda rows: rows.insert(3, "garbage,100,100,0,n,"),
-            "L5: Timestamp could not be parsed",
-            21,
+            "Invalid timestamp on lines [5]",
         ),
         (
             lambda rows: rows.insert(3, rows[2]),
-            "L5: Timestamp not after the previous row; skipped",
-            21,
-        ),
-        (lambda rows: rows.__delitem__(4), "L6: Gap of 1:00:00", 20),
-        (
-            lambda rows: rows.__setitem__(4, "2024-01-16T18:00:00,abc,xyz,0,n,"),
-            "L6: Missing or invalid intensity",
-            20,
+            "Wrong chronological order on lines [5]",
         ),
         (
-            lambda rows: rows.__setitem__(4, "2024-01-16T18:00:00,100,,0,n,"),
-            "L6: Missing or invalid intensity",
-            20,
+            lambda rows: rows.insert(4, "2024-01-16T18:00:00,abc,xyz,0,n,"),
+            "Invalid intensity on lines [6]",
         ),
         (
-            lambda rows: rows.__setitem__(4, "2024-01-16T18:00:00,-3,100,0,n,"),
-            "L6: Missing or invalid intensity",
-            20,
+            lambda rows: rows.insert(4, "2024-01-16T18:00:00,100,,0,n,"),
+            "Invalid intensity on lines [6]",
+        ),
+        (
+            lambda rows: rows.insert(4, "2024-01-16T18:00:00,-3,100,0,n,"),
+            "Invalid intensity on lines [6]",
         ),
     ],
 )
-def test_bad_rows_inside_the_window_are_errors(
-    base_config, tmp_path, edit, fragment, length
-):
+def test_bad_rows_inside_the_window_are_warnings(base_config, tmp_path, edit, fragment):
     rows = _carbon_rows("2024-01-16T16:00", "2024-01-17T02:00")
     edit(rows)
     _use_carbon_file(base_config, tmp_path, rows)
 
     result = verify_config(base_config)
 
-    _assert_error(result, "bad rows inside the simulation window", fragment)
-    assert len(result.carbon_data) == length
+    _assert_warning(result, "has bad rows:", fragment)
+    assert len(result.carbon_data) == 21
+
+
+def test_large_gaps_inside_the_window_are_errors(base_config, tmp_path):
+    rows = _carbon_rows("2024-01-16T16:00", "2024-01-17T02:00")
+    rows.__delitem__(4)
+    _use_carbon_file(base_config, tmp_path, rows)
+
+    result = verify_config(base_config)
+
+    assert (
+        "The carbon intensity file has large gaps at lines 6 (1:00:00)" in result.errors
+    )
 
 
 def test_bad_rows_outside_the_window_are_ignored(base_config, tmp_path):

@@ -7,15 +7,22 @@
 # ===========================================================================
 
 from collections import deque
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from cluster.WorkerNode import *
 from jobs.Jobs import Job
 from util import Logging
-from util.Verification import CarbonRecord
 
 root_logger = Logging.get_logger()
 sim_logger = Logging.get_sim_logger()
+
+
+@dataclass
+class CarbonRecord:
+    timestamp: datetime
+    forecast: float
+    actual: float
 
 
 class Cluster:
@@ -180,7 +187,8 @@ class Cluster:
         # A timestep can span several segments, so catch up as far as needed. The start-up verification
         # guarantees a row at or after the last update, so the next segment always exists.
         while (
-            self._simulation_time.get_current_datetime()
+            self._cditerant + 1 < len(self._carbondata)
+            and self._simulation_time.get_current_datetime()
             > self._carbondata[self._cditerant + 1].timestamp
         ):
             self._cditerant += 1
