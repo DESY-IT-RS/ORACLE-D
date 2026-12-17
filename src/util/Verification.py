@@ -406,12 +406,14 @@ def _check_carbon_data(config: dict, result: VerificationResult):
             warn_msgs
         )
         result.warn(msg)
+    # No data from the csv
     if not result.carbon_data:
         result.fail(
             f"The carbon_intensity file '{path}' has no row for the start segment "
             f"{start_segment:%Y-%m-%d %H:%M}."
         )
         return
+    # If there are large gaps between carbon intensity timestamps
     if bad_spacing:
         result.fail(
             "The carbon intensity file has large gaps at lines "
