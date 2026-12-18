@@ -19,6 +19,7 @@ from __future__ import annotations
 import csv
 import math
 import os
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from io import StringIO
@@ -129,6 +130,14 @@ def last_update_time(
     return start + timedelta(seconds=steps * timestep)
 
 
+def find_carbon_data_year(config) -> int | None:
+    filename = config.get("filename", "")
+    match = re.findall(r"\d{4}", filename)
+    if match:
+        return int(match[0])
+    return None
+
+
 def verify_config(config):
     """Check the config and its input files; return all problems and the loaded data."""
     result = VerificationResult()
@@ -144,7 +153,8 @@ def verify_config(config):
         return result
     result.succeed("All required config entries are present.")
 
-    _check_simulation(config["simulation"], result)
+    carbon_data_year = find_carbon_data_year(config["carbon_intensity"])
+    _check_simulation(config["simulation"], carbon_data_year, result)
     _check_jobs(config["jobs"], result)
     _check_cluster(config["cluster"], config["jobs"], result)
     _check_carbon_data(config["carbon_intensity"], result)
@@ -180,12 +190,19 @@ def report(result, show_summary=False):
             verify_logger.info(f"{category}:\n{content}")
 
 
-def _check_simulation(config: dict, verified_collector: VerificationResult):
+def _check_simulation(
+    config: dict, carbon_data_year: int | None, verified_collector: VerificationResult
+):
     """Check the Simulation interval parameters."""
     verify_logger.info("Verifying simulation time interval...")
     raw_start = config["desired_starttime"]
     # Default start; same rounding as SimulationTime.set_to_current_time().
     start = datetime.now().replace(second=0, microsecond=0)
+    if carbon_data_year is not None:
+        # If today is 29 Feb and carbon data is not for a leap year, then go to 1 March
+        if 29 == start.day and 2 == start.month and carbon_data_year % 4 != 0:
+            start = start.replace(month=3, day=1)
+        start = start.replace(year=carbon_data_year)
     if raw_start is None or raw_start == "":
         verify_logger.info("Start not provided, using current time")
     else:
