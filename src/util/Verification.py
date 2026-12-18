@@ -187,17 +187,19 @@ def _check_simulation(config: dict, verified_collector: VerificationResult):
     raw_start = config["desired_starttime"]
     # Default start; same rounding as SimulationTime.set_to_current_time().
     start = datetime.now().replace(second=0, microsecond=0)
-    if raw_start is None:
+    if raw_start is None or raw_start == "":
         verify_logger.info("Start not provided, using current time")
     else:
         try:
             start = datetime.strptime(raw_start, START_TIME_FORMAT)
         except (TypeError, ValueError):
             verified_collector.fail(
-                f"Simulation.desired_starttime {raw_start!r} must be 'YYYY-MM-DD HH:MM' or null."
+                f"Simulation start time {raw_start!r} must be 'YYYY-MM-DD HH:MM'."
             )
     verified_collector.start_time = start
-    verified_collector.succeed(f"Simulation start:\t{start.strftime(START_TIME_FORMAT)}")
+    verified_collector.succeed(
+        f"Simulation start:\t{start.strftime(START_TIME_FORMAT)}"
+    )
     # A timestep of 0 never advances the clock, so the run would never end.
     if not _is_count(config["timestep"], 1):
         verified_collector.fail(
@@ -205,7 +207,9 @@ def _check_simulation(config: dict, verified_collector: VerificationResult):
         )
     else:
         verified_collector.timestep = int(config["timestep"])
-        verified_collector.succeed(f"Simulation timestep: {verified_collector.timestep} s.")
+        verified_collector.succeed(
+            f"Simulation timestep: {verified_collector.timestep} s."
+        )
     # Simulation length; setting to 1 for static analysis
     sim_length = 1
     if not _is_count(config["simulation_length"], 1):
@@ -216,9 +220,13 @@ def _check_simulation(config: dict, verified_collector: VerificationResult):
         sim_length = int(config["simulation_length"])
         verified_collector.succeed(f"Simulation length: {sim_length} s.")
     verified_collector.end_time = (
-        last_update_time(start, sim_length, verified_collector.timestep) if verified_collector.ok else start
+        last_update_time(start, sim_length, verified_collector.timestep)
+        if verified_collector.ok
+        else start
     )
-    verified_collector.succeed(f"Simulation end:\t\t{verified_collector.end_time.strftime(START_TIME_FORMAT)}")
+    verified_collector.succeed(
+        f"Simulation end:\t\t{verified_collector.end_time.strftime(START_TIME_FORMAT)}"
+    )
     # Cluster matches policies by substring, so a typo would silently run as 'none'.
     if config["savings_policy"] not in VALID_SAVINGS_POLICIES:
         verified_collector.fail(
@@ -283,11 +291,15 @@ def _check_cluster(config: dict, jobs, verified_collector: VerificationResult):
                 strict=config["strict"],
             )
     except (KeyError, ValueError, OSError, UnicodeDecodeError, csv.Error) as exc:
-        verified_collector.fail(f"The cluster files cannot be loaded: {type(exc).__name__}: {exc}")
+        verified_collector.fail(
+            f"The cluster files cannot be loaded: {type(exc).__name__}: {exc}"
+        )
         return
 
     if not verified_collector.worker_nodes:
-        verified_collector.fail(f"The cluster {config['cluster_name']} has no worker nodes...")
+        verified_collector.fail(
+            f"The cluster {config['cluster_name']} has no worker nodes..."
+        )
         return
     if from_dir:
         group = config["cluster_name"]
@@ -319,7 +331,8 @@ def _check_cluster(config: dict, jobs, verified_collector: VerificationResult):
         # The nodes are still idle, so this is the scheduler's own test on an empty node.
         largest_job = Job(f"{vo}-largest", 0, gb_per_core, cores)
         fitting = sum(
-            node.can_schedule_job(largest_job) for node in verified_collector.worker_nodes
+            node.can_schedule_job(largest_job)
+            for node in verified_collector.worker_nodes
         )
         if not fitting:
             verified_collector.fail(
@@ -423,8 +436,8 @@ def _check_carbon_data(config: dict, verified_collector: VerificationResult):
     # If it's a 'highforecast' policy, we MUST reach the end time or beyond.
     # Otherwise, it is okay if we are within the max allowed gap.
     if rows_end < verified_collector.end_time and (
-            verified_collector.savings_policy == "highforecast"
-            or rows_end < verified_collector.end_time - MAX_CARBON_ROW_SPACING
+        verified_collector.savings_policy == "highforecast"
+        or rows_end < verified_collector.end_time - MAX_CARBON_ROW_SPACING
     ):
         verified_collector.fail(
             f"The carbon_intensity file '{path}' ends at {rows_end:%Y-%m-%d %H:%M}, but "

@@ -171,11 +171,6 @@ class Simulation:
             },
         }
 
-    def _format_job_mix(self, job_mix):
-        if not job_mix:
-            return "none"
-        return ", ".join(f"{vo}: {jobs}" for vo, jobs in job_mix.items())
-
     def start(self):
         # Permanently run nodes clocked down.
         if self._cluster._energy_saving_try in ("cd", "cdcd"):

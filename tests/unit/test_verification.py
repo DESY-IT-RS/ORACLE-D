@@ -88,7 +88,12 @@ def test_missing_entries_are_listed_together(base_config):
     [
         ("simulation", "timestep", 0, "Simulation timestep"),
         ("simulation", "simulation_length", 3600.5, "Simulation length"),
-        ("simulation", "desired_starttime", "16.01.2024 16:00", "desired_starttime"),
+        (
+            "simulation",
+            "desired_starttime",
+            "16.01.2024 16:00",
+            "Simulation start time",
+        ),
         ("simulation", "savings_policy", "None", "Savings policy"),
         ("carbon_intensity", "high_CI_threshold", "400", "high_CI_threshold"),
         ("jobs", "initial_mix", {"GridPP": -1}, "jobs.initial_mix"),

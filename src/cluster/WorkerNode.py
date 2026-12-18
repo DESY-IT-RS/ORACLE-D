@@ -267,8 +267,10 @@ class WorkerNode:
         self._busy_RAM += job.memory_req * job.cores_req
 
     def timestep_power_dissipated(self):
-        # Outputs the amount of power used by a machine in a timestep in kWh.
-        # Assume that machines always use the idle power amount but power dissipated scales linearly with number of cores used to the maximum.
+        """Outputs the amount of power used by a machine in a timestep in kWh.
+
+        Assume that machines always use the idle power amount but
+        power dissipated scales linearly with number of cores used to the maximum."""
         baseusage = self._powerusage_idle
         maxusage = self._powerusage_active
         physicalcores = self._number_of_cores
@@ -295,7 +297,7 @@ class WorkerNode:
         return inst_pow_disp_timestep
 
     def change_clock_speed(self, clockspeed):
-        # Function to change the clock speed or frequency of a node - unit is GHz
+        """Function to change the clock speed or frequency of a node - unit is GHz."""
         self.running_frequency = clockspeed
 
         for job in self._jobs:
@@ -309,7 +311,7 @@ class WorkerNode:
             )
 
     def clock_down(self):
-        # Function to decrease the frequency of a node by one available frequency-step.
+        """Function to decrease the frequency of a node by one available frequency-step."""
         freqindex = self.frequencies_available.index(self._running_frequency)
         try:
             # Change the power setting according to the frequency
@@ -326,7 +328,7 @@ class WorkerNode:
             )
 
     def clock_minimum(self):
-        # Function to decrease the frequency of a node to the lowest available frequency-setting.
+        """Function to decrease the frequency of a node to the lowest available frequency-setting."""
         freqindex = self.frequencies_available.index(self._running_frequency)
 
         # Change the power setting to the lowest frequency
@@ -339,7 +341,7 @@ class WorkerNode:
         self.change_clock_speed(self.frequencies_available[-1])
 
     def clock_up(self):
-        # Function to increase the frequency of a node by one available frequency-step.
+        """Function to increase the frequency of a node by one available frequency-step."""
         freqindex = self.frequencies_available.index(self._running_frequency)
         if freqindex - 1 >= 0:
             # Change the power setting according to the frequency
@@ -356,7 +358,7 @@ class WorkerNode:
             )
 
     def clock_maximum(self):
-        # Function to decrease the frequency of a node to the highest available frequency-setting.
+        """Function to decrease the frequency of a node to the highest available frequency-setting."""
         freqindex = self.frequencies_available.index(self._running_frequency)
 
         # Change the power setting to the highest stable frequency

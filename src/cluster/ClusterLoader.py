@@ -32,8 +32,30 @@ def _resolve_path(path: str | Path) -> Path:
     return resolved
 
 
-def _load_frequency_map(frequency_csv: Path, strict: bool = True):
-    """Load per-node frequency dependence map from CSV."""
+def _load_frequency_map(
+    frequency_csv: Path, strict: bool = True
+) -> dict[str, dict[float, tuple[float, float]]]:
+    """Load per-node frequency dependence map from CSV.
+
+    Parameters
+    ----------
+    frequency_csv: Path
+        Path to the CSV file containing frequency and power data for nodes.
+    strict: bool, optional
+        Nodes with no corresponding frequency and power data are excluded from the output.
+        Defaults to True.
+
+    Returns
+    -------
+    dict[str, dict[float, tuple[float, float]]]
+        A dictionary mapping node IDs to their frequency and power data as a nested dictionary.
+        The nested dictionary maps frequencies to a tuple of power and HEP score.
+
+    Raises
+    ------
+    ValueError
+        If `strict` is `True`, an error is raised if frequency and power data are missing.
+    """
     frequencies_by_node = {}
 
     with frequency_csv.open(newline="", encoding="utf-8") as f:
@@ -46,7 +68,7 @@ def _load_frequency_map(frequency_csv: Path, strict: bool = True):
 
             node_type = row[1].strip()
             node_subtype = row[2].strip()
-            node_key = f"{node_type}_{node_subtype}"
+            node_id = f"{node_type}_{node_subtype}"
 
             specs = {}
             for raw_entry in row[4:]:
@@ -58,11 +80,11 @@ def _load_frequency_map(frequency_csv: Path, strict: bool = True):
                 if len(parts) != 3:
                     if strict:
                         raise ValueError(
-                            f"Malformed frequency entry '{raw_entry}' for node {node_key} "
+                            f"Malformed frequency entry '{raw_entry}' for node {node_id} "
                             f"in {frequency_csv}"
                         )
                     logger.warning(
-                        f"Skipping malformed frequency entry '{raw_entry}' for node {node_key}"
+                        f"Skipping malformed frequency entry '{raw_entry}' for node {node_id}"
                     )
                     continue
 
@@ -72,12 +94,12 @@ def _load_frequency_map(frequency_csv: Path, strict: bool = True):
             if not specs:
                 if strict:
                     raise ValueError(
-                        f"No frequency points found for node {node_key} in {frequency_csv}"
+                        f"No frequency points found for node {node_id} in {frequency_csv}"
                     )
-                logger.warning(f"Skipping node {node_key} with no frequency points")
+                logger.warning(f"Skipping node {node_id} with no frequency points")
                 continue
 
-            frequencies_by_node[node_key] = specs
+            frequencies_by_node[node_id] = specs
 
     return frequencies_by_node
 
@@ -85,7 +107,7 @@ def _load_frequency_map(frequency_csv: Path, strict: bool = True):
 def load_cluster_inventory(
     machinegroups_inventory_csv: str | Path,
     frequency_dependence_csv: str | Path,
-    verification_result,
+    verified_collector,
     cluster_name: str | None = None,
     strict: bool = True,
 ) -> None:
@@ -97,19 +119,20 @@ def load_cluster_inventory(
         Path to the machine inventory CSV.
     frequency_dependence_csv: str | Path
         Path to the frequency dependence CSV.
-    verification_result: VerificationResult
+    verified_collector: VerificationResult
         The object stores the result from parsing CSV files.
     cluster_name: str | None, optional
         From the ``cluster(main_Puppet_hostgroup)`` column.
     strict: bool, optional
-        If True, raise error on malformed or missing data.
-        If False, log a warning and skip the entry. Defaults to True.
+        If `True`, raise error on malformed or missing data.
+        If `False`, log a warning and skip the entry. Defaults to `True`.
 
-    Returns
-    ----------
-    tuple: A tuple containing:
-        - An `inventory` dictionary mapping each node key to its quantity.
-        - A list of `WorkerNode` objects instantiated based on the data in that dictionary.
+    Raises
+    ------
+    KeyError
+        If `strict` is `True`, an error is raised if frequency and power data are missing.
+    ValueError
+        If `strict` is `True`, an error is raised if invalid node data is found.
     """
 
     machinegroups_inventory_csv = _resolve_path(machinegroups_inventory_csv)
@@ -136,7 +159,7 @@ def load_cluster_inventory(
                 )
                 if strict:
                     raise KeyError(message)
-                verification_result.warn(message)
+                verified_collector.warn(message)
                 continue
 
             try:
@@ -150,13 +173,13 @@ def load_cluster_inventory(
                 )
                 if strict:
                     raise ValueError(message) from exc
-                verification_result.warn(message)
+                verified_collector.warn(message)
                 continue
 
-            verification_result.inventory[node_key] = quantity
+            verified_collector.inventory[node_key] = quantity
             for node_number in range(quantity):
                 # Adds the quantity of nodes specified in the Simulation.
-                verification_result.worker_nodes.append(
+                verified_collector.worker_nodes.append(
                     WorkerNode(
                         node_key,
                         node_number,
@@ -172,7 +195,23 @@ def load_cluster_inventory(
 
 
 def _read_node_json(path: Path) -> WorkerNode:
-    """Build one `WorkerNode` from a per-machine inventory JSON; raise ValueError if incomplete."""
+    """Build one `WorkerNode` from a per-machine inventory JSON; raise `ValueError` if incomplete.
+
+    Parameters
+    ----------
+    path: Path
+        Path to the JSON file containing node data.
+
+    Returns
+    -------
+    WorkerNode
+        A `WorkerNode` object.
+
+    Raises
+    ------
+    ValueError
+        If the JSON file contains incomplete or malformed data.
+    """
     node = json.loads(path.read_text(encoding="utf-8"))
     try:
         node_id = node["node_id"].strip()
@@ -241,7 +280,7 @@ def _read_node_json(path: Path) -> WorkerNode:
 
 def load_cluster_directory(
     inventory_dir: str | Path,
-    verification_result,
+    verified_collector,
     pattern: str = "*",
     group: str | None = None,
     strict: bool = True,
@@ -252,7 +291,7 @@ def load_cluster_directory(
     ----------
     inventory_dir: str | Path
         Directory with the per-machine JSON files.
-    verification_result: VerificationResult
+    verified_collector: VerificationResult
         Receives the inventory, the worker nodes and the warnings.
     pattern: str, optional
         Glob pattern of the node files in that directory. Defaults to ``"*"``.
@@ -264,6 +303,14 @@ def load_cluster_directory(
         If False, warn and skip the machine. Defaults to True.
 
     The inventory maps each node_id to 1; the worker nodes are in file-name order.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the inventory directory does not exist.
+    ValueError
+        If `strict` is `True`, an error is raised if a JSON file could not be parsed,
+        or if a duplicate entry is found.
     """
     inventory_dir = _resolve_path(inventory_dir)
     if not inventory_dir.is_dir():
@@ -275,7 +322,7 @@ def load_cluster_directory(
         except (UnicodeDecodeError, json.JSONDecodeError):
             node = None
         if not isinstance(node, dict):
-            verification_result.warn(f"Skipping {path}: not a JSON node file")
+            verified_collector.warn(f"Skipping {path}: not a JSON node file")
             continue
         if group is not None and node.get("group", "") != group:
             continue
@@ -285,14 +332,14 @@ def load_cluster_directory(
         except ValueError as exc:
             if strict:
                 raise
-            verification_result.warn(f"Skipping machine: {exc}")
+            verified_collector.warn(f"Skipping machine: {exc}")
             continue
-        if worker_node.node_key in verification_result.inventory:
+        if worker_node.node_key in verified_collector.inventory:
             message = f"Duplicate node_id {worker_node.node_key!r} in {path}"
             if strict:
                 raise ValueError(message)
-            verification_result.warn(f"Skipping machine: {message}")
+            verified_collector.warn(f"Skipping machine: {message}")
             continue
 
-        verification_result.inventory[worker_node.node_key] = 1
-        verification_result.worker_nodes.append(worker_node)
+        verified_collector.inventory[worker_node.node_key] = 1
+        verified_collector.worker_nodes.append(worker_node)
