@@ -14,8 +14,8 @@ import pytest
 def test_initial_and_regular_incoming_jobs_run_to_completion(
     run_simulation, base_config
 ):
-    base_config["Simulation"]["simulation_length"] = 21600
-    base_config["Simulation"]["timestep"] = 1800
+    base_config["simulation"]["simulation_length"] = 21600
+    base_config["simulation"]["timestep"] = 1800
     base_config["jobs"]["initial_mix"] = {"GridPP": 1}
     base_config["jobs"]["regular_incoming_mix"] = {"GridPP": 1}
     base_config["jobs"]["incoming_timestep"] = 3600
@@ -45,8 +45,8 @@ def test_initial_and_regular_incoming_jobs_run_to_completion(
 
 
 def test_regular_incoming_jobs_are_submitted_and_started(run_simulation, base_config):
-    base_config["Simulation"]["simulation_length"] = 10800
-    base_config["Simulation"]["timestep"] = 1800
+    base_config["simulation"]["simulation_length"] = 10800
+    base_config["simulation"]["timestep"] = 1800
     base_config["jobs"]["regular_incoming_mix"] = {"GridPP": 1}
     base_config["jobs"]["incoming_timestep"] = 3600
 

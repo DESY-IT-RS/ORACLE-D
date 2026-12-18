@@ -33,8 +33,8 @@ def test_summary_json_preserves_simulation_parameters(completed_run):
         completed_run.result.stdout + completed_run.result.stderr
     )
     config = json.loads((completed_run.run_dir / "config.json").read_text())
-    assert config["Simulation"]["simulation_length"] == 21600
-    assert config["Simulation"]["timestep"] == 18000
+    assert config["simulation"]["simulation_length"] == 21600
+    assert config["simulation"]["timestep"] == 18000
     summary = json.loads((completed_run.run_dir / "summary.json").read_text())
     parameters = summary["simulation_parameters"]
 
