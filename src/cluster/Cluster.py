@@ -127,7 +127,7 @@ class Cluster:
                 return True
         return False
 
-    def cluster_occupancy(self):
+    def cluster_occupancy(self) -> float:
         coresavail = 0
         coresused = 0
         for node in self._worker_nodes:
@@ -199,9 +199,9 @@ class Cluster:
         previous_update = now - timedelta(seconds=self._simulation_time.get_timestep())
 
         # Code to clock down nodes between 5pm and 9pm everyday
+        five_pm = now.replace(hour=17, minute=0, second=0, microsecond=0)
+        nine_pm = now.replace(hour=21, minute=0, second=0, microsecond=0)
         if "cd1721" in self._energy_saving_try:
-            five_pm = now.replace(hour=17, minute=0, second=0, microsecond=0)
-            nine_pm = now.replace(hour=21, minute=0, second=0, microsecond=0)
             steps = 2 if self._energy_saving_try == "cdcd1721" else 1
             if previous_update < five_pm <= now:
                 sim_logger.info(f"It's 5:00pm: clock down {steps}x!")
@@ -216,9 +216,9 @@ class Cluster:
                         worker_node.clock_up()
 
         # Grid summer saving program is to clock running nodes down to their lowest values from 11:30 to 15:30
+        half_past_eleven = now.replace(hour=11, minute=30, second=0, microsecond=0)
+        half_past_three = now.replace(hour=15, minute=30, second=0, microsecond=0)
         if "middaymaxcd" in self._energy_saving_try:
-            half_past_eleven = now.replace(hour=11, minute=30, second=0, microsecond=0)
-            half_past_three = now.replace(hour=15, minute=30, second=0, microsecond=0)
             if previous_update < half_past_eleven <= now:
                 sim_logger.info(
                     "It's 11:30am time to clock the nodes all the way down!"
@@ -297,20 +297,12 @@ class Cluster:
         )  # Passing occupancy per timestep
 
         if "middaymaxcd" in self._energy_saving_try:
-            if (
-                datetime.strptime("11:30:00", "%H:%M:%S").time()
-                < self._simulation_time.get_current_datetime().time()
-                < datetime.strptime("15:30:00", "%H:%M:%S").time()
-            ):
+            if half_past_eleven < now < half_past_three:
                 self._peaktime_energy_and_carbon_consumed_handler(
                     self._timestep_power_dissipated, self._timestep_carbon_consumed
                 )
 
-        elif (
-            datetime.strptime("17:00:00", "%H:%M:%S").time()
-            < self._simulation_time.get_current_datetime().time()
-            < datetime.strptime("21:00:00", "%H:%M:%S").time()
-        ):
+        elif five_pm < now < nine_pm:
             self._peaktime_energy_and_carbon_consumed_handler(
                 self._timestep_power_dissipated, self._timestep_carbon_consumed
             )

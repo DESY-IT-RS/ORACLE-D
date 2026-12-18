@@ -18,7 +18,7 @@ def test_uncovered_carbon_window_aborts_before_creating_a_run_directory(
 ):
     # The carbon fixture starts on 2024-01-16 10:00, so a start a day earlier
     # cannot be covered and the run must stop before writing anything.
-    base_config["Simulation"]["desired_starttime"] = "2024-01-15 16:00"
+    base_config["simulation"]["desired_starttime"] = "2024-01-15 16:00"
 
     run = run_simulation(base_config, "ci_uncovered")
 
@@ -29,15 +29,15 @@ def test_uncovered_carbon_window_aborts_before_creating_a_run_directory(
 
 
 def test_all_config_errors_are_reported_in_one_run(run_simulation, base_config):
-    base_config["Simulation"]["savings_policy"] = "sometimes"
-    base_config["Simulation"]["timestep"] = 0
+    base_config["simulation"]["savings_policy"] = "sometimes"
+    base_config["simulation"]["timestep"] = 0
     base_config["cluster"]["cluster_name"] = "NOPE"
     base_config["output"]["verbosity"] = "medium"
 
     run = run_simulation(base_config, "many_errors")
 
     assert run.result.returncode == 1
-    assert "Simulation.savings_policy" in run.result.stdout
+    assert "Savings policy" in run.result.stdout
     assert "Simulation timestep" in run.result.stdout
     assert "no worker nodes" in run.result.stdout
     assert "3 errors" in run.result.stdout
@@ -86,9 +86,9 @@ def test_highforecast_reads_the_next_forecast_up_to_the_last_carbon_row(
     # The highforecast fixture ends at 19:30 and the last update lands exactly
     # there. The verification guarantees a row at or after the last update, so
     # the look-ahead to the next segment needs no clamping at the end of the data.
-    base_config["Simulation"]["simulation_length"] = 12600
-    base_config["Simulation"]["timestep"] = 1800
-    base_config["Simulation"]["savings_policy"] = "highforecast"
+    base_config["simulation"]["simulation_length"] = 12600
+    base_config["simulation"]["timestep"] = 1800
+    base_config["simulation"]["savings_policy"] = "highforecast"
     base_config["carbon_intensity"]["filename"] = "highforecast_carbon_intensity.csv"
     base_config["cluster"]["frequency_csv"] = str(fixture_paths.multifreq_frequency_csv)
 
@@ -97,7 +97,7 @@ def test_highforecast_reads_the_next_forecast_up_to_the_last_carbon_row(
     assert run.result.returncode == 0, run.result.stdout + run.result.stderr
 
     # One step further needs a 20:00 row the fixture does not have.
-    base_config["Simulation"]["simulation_length"] = 14400
+    base_config["simulation"]["simulation_length"] = 14400
 
     run = run_simulation(base_config, "highforecast_past_edge")
 

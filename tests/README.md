@@ -175,7 +175,7 @@ CSVs written to `tmp_path`:
 
 - **test_low_verbosity_logs_the_lifecycle_and_summary_only** — at `low`, the terminal and
   `simulation.log` show the parameters, the end condition and the summary, but no simulation
-  days or job lines; `parameters.txt` and `summary.txt` are still written.
+  days or job lines; `summary.txt` is still written.
 - **test_high_verbosity_keeps_job_lines_out_of_the_terminal** — at `high`, `simulation.log`
   has the `EVENT` day lines and the `DETAIL` job lines; the terminal shows the days but no job
   lines.

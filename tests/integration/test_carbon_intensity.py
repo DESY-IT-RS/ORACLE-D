@@ -18,8 +18,8 @@ def test_carbon_pointer_tracks_segments_with_timesteps_larger_than_a_segment(
     # catch up by more than one segment per update. The CI steps from 100 to
     # 500 at 17:30, so the five accounted steps (16:00-20:00) read
     # 100, 100, 500, 500, 500 at 0.2 kWh each.
-    base_config["Simulation"]["simulation_length"] = 14400
-    base_config["Simulation"]["timestep"] = 3600
+    base_config["simulation"]["simulation_length"] = 14400
+    base_config["simulation"]["timestep"] = 3600
     base_config["carbon_intensity"]["filename"] = "step_carbon_intensity.csv"
 
     run = run_simulation(base_config, "ci_pointer")

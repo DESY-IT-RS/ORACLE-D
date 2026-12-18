@@ -1,5 +1,5 @@
 {
-    "Simulation" : {
+    "simulation": {
         "desired_starttime" : "2024-01-16 16:00",
         "simulation_length" : 604800,
         "timestep" : 600,

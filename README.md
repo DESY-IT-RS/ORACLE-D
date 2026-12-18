@@ -133,7 +133,7 @@ For example, a report generated in `--verify-only` mode with a misspelled saving
 Verification Summary:
 =====================
 ERRORS:
-  - Simulation.savings_policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast.
+  - Savings policy 'sometimes' is not one of none, cd, cdcd, cd1721, cdcd1721, middaymaxcd, highforecast.
 WARNINGS:
   - None
 PASSED:
@@ -214,7 +214,7 @@ All messages go through one logger with two outputs: the terminal and `simulatio
 | `high` | `DETAIL` | the start and finish of every job |
 | `debug` | `DEBUG` | per-timestep internals, such as the current time and nodes that cannot change frequency |
 
-The terminal shows the same messages without the per-job `DETAIL` lines, which go to `simulation.log` only. `parameters.txt`, `summary.txt` and `summary.json` are written at every verbosity.
+The terminal shows the same messages without the per-job `DETAIL` lines, which go to `simulation.log` only. `summary.txt` and `summary.json` are written at every verbosity.
 
 If `output.verbosity` is not one of these values, the start-up verification warns and ORACLE-D defaults to `high`.
 
